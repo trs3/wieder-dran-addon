@@ -1,0 +1,36 @@
+{
+  "name": "Wieder dran!",
+  "version": "1.0.0",
+  "slug": "wieder_dran",
+  "description": "Wiederkehrende Haushalts- und Alltagsaufgaben für zwei Personen",
+  "arch": [
+    "amd64",
+    "aarch64"
+  ],
+  "startup": "application",
+  "boot": "auto",
+  "init": true,
+  "timeout": 30,
+  "ports": {
+    "8000/tcp": 3001
+  },
+  "ports_description": {
+    "8000/tcp": "Weboberfläche für Wieder dran!"
+  },
+  "webui": "http://[HOST]:[PORT:8000]",
+  "watchdog": "http://[HOST]:[PORT:8000]/api/health",
+  "backup": "cold",
+  "options": {
+    "app_password": "",
+    "app_origin": "",
+    "cookie_secure": false,
+    "timezone": "Europe/Berlin"
+  },
+  "schema": {
+    "app_password": "password",
+    "app_origin": "str",
+    "cookie_secure": "bool",
+    "timezone": "str"
+  },
+  "url": "https://github.com/trs3/wieder-dran-addon"
+}
