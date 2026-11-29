@@ -1,8 +1,24 @@
-# Wieder dran! für Home Assistant
+# Wieder dran! für Docker und Home Assistant
 
 Wiederkehrende Aufgaben für zwei Personen. Eigenständige Weboberfläche, Python/FastAPI und SQLite. amd64 und aarch64.
 
-## Installation
+## Docker Compose
+
+```sh
+git clone https://github.com/trs3/wieder-dran-addon.git
+cd wieder-dran-addon
+cp .env.example .env
+```
+
+In `.env` ein eigenes `APP_PASSWORD` mit mindestens zwölf Zeichen setzen. Dann:
+
+```sh
+docker compose up -d --build
+```
+
+Die App ist lokal unter **http://localhost:3001** erreichbar. Die Daten bleiben in einem benannten Docker-Volume erhalten. Für Heimnetz-Zugriff, HTTPS, Sicherungen, Updates und Synology siehe die [Docker-Anleitung](DOCKER.md). Das Image wird aus den enthaltenen Quellen gebaut; Home Assistant wird dafür nicht benötigt.
+
+## Home Assistant
 
 Im Home-Assistant-App-Store unter **⋮ → Repositories** diese Adresse hinzufügen:
 
