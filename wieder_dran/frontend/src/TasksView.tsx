@@ -26,6 +26,7 @@ export default function TasksView({
   pending,
   onCreate,
   onOpen,
+  onEdit,
   onComplete,
 }: {
   controls: ReturnType<typeof useTaskFilters>;
@@ -35,6 +36,7 @@ export default function TasksView({
   pending: Set<number>;
   onCreate: (preset?: Preset) => void;
   onOpen: (id: number) => void;
+  onEdit: (task: Task) => void;
   onComplete: (task: Task) => void;
 }) {
   const {
@@ -120,6 +122,7 @@ export default function TasksView({
               task={t}
               pending={pending.has(t.id) || !connected}
               onOpen={() => onOpen(t.id)}
+              onEdit={() => onEdit(t)}
               onComplete={() => onComplete(t)}
             />
           ))}

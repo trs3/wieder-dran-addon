@@ -6,7 +6,8 @@ import {
   Sparkles,
 } from "lucide-react";
 import { api, dateLabel, errorMessage, localISO, plusDays } from "./api";
-import { EmptyState } from "./UI";
+import { EmptyState, ImportantMark } from "./UI";
+import PlanTimeline from "./PlanTimeline";
 import type { PlanItem, Snapshot } from "./types";
 
 export default function Planning({
@@ -16,7 +17,7 @@ export default function Planning({
   snapshot: Snapshot;
   onOpen: (id: number) => void;
 }) {
-  const [mode, setMode] = useState("7");
+  const [mode, setMode] = useState("timeline");
   const [month, setMonth] = useState(snapshot.today.slice(0, 7) + "-01");
   const [items, setItems] = useState<PlanItem[]>([]);
   const [error, setError] = useState("");
@@ -27,10 +28,7 @@ export default function Planning({
   const lastMonthDay = localISO(
     new Date(monthDate.getFullYear(), monthDate.getMonth() + 1, 0, 12),
   );
-  const end =
-    mode === "calendar"
-      ? lastMonthDay
-      : plusDays(snapshot.today, mode === "7" ? 6 : 29);
+  const end = mode === "calendar" ? lastMonthDay : plusDays(snapshot.today, 29);
   useEffect(() => {
     let alive = true;
     setLoading(true);
@@ -83,12 +81,13 @@ export default function Planning({
       </div>
       <div className="segmented planning-tabs">
         {[
-          ["7", "Nächste 7 Tage"],
-          ["30", "Nächste 30 Tage"],
+          ["timeline", "Zeitstrahl · 30 Tage"],
+          ["30", "Liste"],
           ["calendar", "Kalender"],
         ].map(([value, label]) => (
           <button
             className={mode === value ? "active" : ""}
+            aria-pressed={mode === value}
             key={value}
             onClick={() => {
               setMode(value);
@@ -101,8 +100,11 @@ export default function Planning({
       </div>
       <p className="planning-note">
         <Sparkles size={15} />
-        Gestrichelte Termine sind Prognosen. Der tatsächliche Termin richtet
-        sich nach eurer Erledigung.
+        {mode === "timeline"
+          ? "Schraffierte Zellen"
+          : "Gestrichelte Termine"}{" "}
+        sind Prognosen. Der tatsächliche Termin richtet sich nach eurer
+        Erledigung.
       </p>
       {error && (
         <p className="form-error" role="alert">
@@ -181,6 +183,8 @@ export default function Planning({
           title="Hier ist noch Platz."
           text="In diesem Zeitraum stehen keine Aufgaben an."
         />
+      ) : mode === "timeline" ? (
+        <PlanTimeline today={snapshot.today} items={items} onOpen={onOpen} />
       ) : (
         <div className="plan-list">
           {Object.entries(groups).map(([day, entries]) => (
@@ -201,7 +205,10 @@ export default function Planning({
                     <CalendarDays size={18} />
                   </span>
                   <span>
-                    <strong>{item.title}</strong>
+                    <strong>
+                      {item.title}{" "}
+                      {item.priority === "high" && <ImportantMark />}
+                    </strong>
                     <small>{item.category_name || "Ohne Kategorie"}</small>
                   </span>
                   <span className="plan-label">

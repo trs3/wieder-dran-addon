@@ -1,4 +1,13 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import {
+  Children,
+  cloneElement,
+  isValidElement,
+  useEffect,
+  useId,
+  useRef,
+  type ReactElement,
+  type ReactNode,
+} from "react";
 import { createPortal } from "react-dom";
 import {
   X,
@@ -16,8 +25,9 @@ import {
   CalendarDays,
   Repeat2,
   UserRound,
-  ArrowUp,
   HeartPulse,
+  CircleHelp,
+  Pencil,
 } from "lucide-react";
 import { dateLabel, ruleLabel } from "./api";
 import type { Task } from "./types";
@@ -45,18 +55,140 @@ export function CategoryIcon({
   return <Icon size={size} strokeWidth={1.65} />;
 }
 
+export function FieldHelp({
+  label,
+  children,
+}: {
+  label: string;
+  children: ReactNode;
+}) {
+  const id = useId();
+  const tip = useRef<HTMLSpanElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const pinned = useRef(false);
+  function hide() {
+    tip.current?.hidePopover();
+    pinned.current = false;
+  }
+  function show() {
+    const popover = tip.current;
+    const button = trigger.current;
+    if (!popover || !button) return;
+    const rect = button.getBoundingClientRect();
+    const width = Math.min(300, window.innerWidth - 32);
+    popover.style.width = `${width}px`;
+    popover.style.left = `${Math.max(16, Math.min(rect.left, window.innerWidth - width - 16))}px`;
+    popover.style.top = `${rect.bottom + 8}px`;
+    popover.showPopover();
+    const height = popover.getBoundingClientRect().height;
+    if (rect.bottom + height + 8 > window.innerHeight - 12) {
+      popover.style.top = `${Math.max(12, rect.top - height - 8)}px`;
+    }
+  }
+  useEffect(() => {
+    const dismiss = () => hide();
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && tip.current?.matches(":popover-open")) {
+        event.preventDefault();
+        event.stopPropagation();
+        hide();
+      }
+    };
+    window.addEventListener("keydown", escape, true);
+    window.addEventListener("resize", dismiss);
+    window.addEventListener("scroll", dismiss, true);
+    return () => {
+      window.removeEventListener("keydown", escape, true);
+      window.removeEventListener("resize", dismiss);
+      window.removeEventListener("scroll", dismiss, true);
+    };
+  }, []);
+  return (
+    <>
+      <button
+        ref={trigger}
+        type="button"
+        className="field-help-button"
+        aria-label={`Hilfe zu ${label}`}
+        aria-describedby={id}
+        onPointerEnter={(event) => {
+          if (event.pointerType === "mouse") show();
+        }}
+        onPointerLeave={() => {
+          if (!pinned.current) hide();
+        }}
+        onFocus={(event) => {
+          if (event.currentTarget.matches(":focus-visible")) show();
+        }}
+        onBlur={hide}
+        onClick={() => {
+          if (pinned.current) hide();
+          else {
+            show();
+            pinned.current = true;
+          }
+        }}
+      >
+        <CircleHelp size={16} aria-hidden="true" />
+      </button>
+      <span
+        ref={tip}
+        id={id}
+        popover="auto"
+        role="tooltip"
+        className="field-help-popover"
+        onToggle={() => {
+          if (!tip.current?.matches(":popover-open")) pinned.current = false;
+        }}
+      >
+        {children}
+      </span>
+    </>
+  );
+}
+
+export function FormField({
+  title,
+  help,
+  children,
+}: {
+  title: ReactNode;
+  help: string;
+  children: ReactNode;
+}) {
+  const id = useId();
+  const helpLabel = typeof title === "string" ? title : "diesem Feld";
+  return (
+    <div className="form-field">
+      <div className="field-label">
+        <label htmlFor={id}>{title}</label>
+        <FieldHelp label={helpLabel}>{help}</FieldHelp>
+      </div>
+      {Children.map(children, (child) =>
+        isValidElement(child) &&
+        typeof child.type === "string" &&
+        ["input", "select", "textarea"].includes(child.type)
+          ? cloneElement(child as ReactElement<{ id?: string }>, { id })
+          : child,
+      )}
+    </div>
+  );
+}
+
 export function Modal({
   title,
   subtitle,
   children,
   headerActions,
+  bodyClassName = "",
   onClose,
   wide = false,
 }: {
-  title: string;
+  title: ReactNode;
   subtitle?: string;
   children: ReactNode;
   headerActions?: ReactNode;
+  bodyClassName?: string;
   onClose: () => void;
   wide?: boolean;
 }) {
@@ -68,7 +200,14 @@ export function Modal({
     // Let the previous dialog leave Safari's top layer before opening this one.
     // This also avoids opening/closing twice in React StrictMode's effect replay.
     const frame = window.requestAnimationFrame(() => {
-      if (dialog.isConnected && !dialog.open) dialog.showModal();
+      if (dialog.isConnected && !dialog.open) {
+        dialog.showModal();
+        const focusTarget =
+          dialog.querySelector<HTMLElement>(
+            "[autofocus], [data-dialog-autofocus]",
+          ) ?? dialog.querySelector<HTMLElement>("#modal-title");
+        focusTarget?.focus({ preventScroll: true });
+      }
     });
     const cancel = (e: Event) => {
       e.preventDefault();
@@ -92,7 +231,9 @@ export function Modal({
     >
       <header className="modal-header">
         <div>
-          <h2 id="modal-title">{title}</h2>
+          <h2 id="modal-title" tabIndex={-1}>
+            {title}
+          </h2>
           {subtitle && <p>{subtitle}</p>}
         </div>
         <div className="modal-header-actions">
@@ -102,11 +243,11 @@ export function Modal({
             onClick={onClose}
             aria-label="Dialog schließen"
           >
-            <X size={22} />
+            <X size={20} />
           </button>
         </div>
       </header>
-      <div className="modal-body">{children}</div>
+      <div className={`modal-body ${bodyClassName}`}>{children}</div>
     </dialog>,
     document.body,
   );
@@ -150,15 +291,30 @@ export function DueLabel({ task }: { task: Task }) {
   );
 }
 
+export function ImportantMark() {
+  return (
+    <span
+      className="important-marker"
+      role="img"
+      aria-label="Wichtig"
+      title="Wichtig"
+    >
+      !!!
+    </span>
+  );
+}
+
 export function TaskCard({
   task,
   onComplete,
   onOpen,
+  onEdit,
   pending,
 }: {
   task: Task;
   onComplete: () => void;
   onOpen: () => void;
+  onEdit: () => void;
   pending: boolean;
 }) {
   const actionable = !task.paused && !task.archived && !!task.due_date;
@@ -175,7 +331,9 @@ export function TaskCard({
             ? "soon"
             : "distant";
   return (
-    <article className={`task-card ${task.status} tone-${tone}`}>
+    <article
+      className={`task-card ${task.status} tone-${tone} ${task.priority === "high" ? "important" : ""}`}
+    >
       <div className={`due-badge ${tone}`}>
         <DueLabel task={task} />
       </div>
@@ -196,17 +354,17 @@ export function TaskCard({
           )}
           <span className="task-title">
             {task.title}
-            {task.priority === "high" && (
-              <ArrowUp
-                size={14}
-                className="high-priority"
-                aria-label="Hohe Priorität"
-              />
-            )}
+            {task.priority === "high" && <ImportantMark />}
           </span>
           <span className="task-meta">
             <span>{task.category_name || "Ohne Kategorie"}</span>
-            <span>{ruleLabel(task.rule)}</span>
+            <span>
+              {task.contract ? "Vertrag prüfen" : ruleLabel(task.rule)}
+            </span>
+            {task.contract_deadline && (
+              <span>Kündigen bis {dateLabel(task.contract_deadline)}</span>
+            )}
+            {task.contract?.supplier && <span>{task.contract.supplier}</span>}
             {task.last_completed && (
               <span>Zuletzt am: {dateLabel(task.last_completed)}</span>
             )}
@@ -218,8 +376,17 @@ export function TaskCard({
             )}
           </span>
         </button>
-        {actionable && (
-          <div className="task-actions">
+        <div className="task-actions">
+          <button
+            disabled={pending}
+            className="complete-button task-edit-button"
+            onClick={onEdit}
+            aria-label={`${task.title} bearbeiten`}
+            title="Aufgabe bearbeiten"
+          >
+            <Pencil size={21} />
+          </button>
+          {actionable && (
             <button
               disabled={pending}
               className="complete-button"
@@ -229,8 +396,8 @@ export function TaskCard({
             >
               <Check size={21} />
             </button>
-          </div>
-        )}
+          )}
+        </div>
       </div>
     </article>
   );
@@ -260,7 +427,7 @@ export function RuleInfo({ task }: { task: Task }) {
   return (
     <span className="inline-info">
       <Repeat2 size={15} />
-      {ruleLabel(task.rule)}
+      {task.contract ? "Vertrag prüfen" : ruleLabel(task.rule)}
       <span>·</span>
       {task.rule.kind === "completion"
         ? "Nach Erledigung"

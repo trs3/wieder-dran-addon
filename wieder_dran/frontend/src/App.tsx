@@ -38,16 +38,28 @@ interface Toast {
   undo?: () => Promise<void>;
 }
 
-function Brand() {
-  return (
-    <div className="brand">
+function Brand({ onHome }: { onHome?: () => void }) {
+  const contents = (
+    <>
       <span className="brand-mark">
         <Repeat2 size={25} strokeWidth={2} />
       </span>
       <span>
         wieder dran<span className="brand-punctuation">!</span>
       </span>
-    </div>
+    </>
+  );
+  return onHome ? (
+    <button
+      type="button"
+      className="brand brand-home"
+      onClick={onHome}
+      aria-label="Zur Startseite"
+    >
+      {contents}
+    </button>
+  ) : (
+    <div className="brand">{contents}</div>
   );
 }
 function Login({ onLogin }: { onLogin: () => void }) {
@@ -289,7 +301,7 @@ export default function App() {
   return (
     <div className="app-shell">
       <aside className="sidebar">
-        <Brand />
+        <Brand onHome={() => switchTab("today")} />
         <div className="workspace-label">UNSER ZUHAUSE</div>
         <nav aria-label="Hauptnavigation">
           {nav.map((n) => (
@@ -317,7 +329,7 @@ export default function App() {
       <div className="main-shell">
         <header className="topbar">
           <div className="mobile-brand">
-            <Brand />
+            <Brand onHome={() => switchTab("today")} />
           </div>
           <span className="breadcrumb">
             Unser Zuhause
@@ -382,6 +394,7 @@ export default function App() {
               pending={pending}
               onCreate={(preset) => setForm({ preset })}
               onOpen={setDetail}
+              onEdit={(task) => setForm({ task })}
               onComplete={(task) =>
                 void doAction(task, "complete").catch(() => {})
               }

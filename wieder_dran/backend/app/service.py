@@ -2,7 +2,7 @@ import json
 from datetime import date
 from fastapi import HTTPException
 from .db import timestamp
-from .models import TaskInput
+from .models import TaskInput, Contract
 from .recurrence import Rule, next_due, add_interval
 
 
@@ -103,12 +103,17 @@ def create_task(db, data: TaskInput, today: date):
     validate_relations(db, data.category_id, data.member_id)
     if data.last_completed and data.last_completed > today:
         raise HTTPException(422, 'Eine Erledigung darf nicht in der Zukunft liegen.')
+    if data.contract:
+        if data.last_completed:
+            raise HTTPException(422, 'Einen neuen Vertrag ohne übernommene Erledigung anlegen.')
+        data = contract_input(data, initial=True)
     if data.category_id is None:
         suggestion = suggest_category(db, data.title)
         data = data.model_copy(update={'category_id': suggestion})
     task_id = db.execute('''INSERT INTO tasks(title,notes,category_id,member_id,priority,lead_days,created_at)
           VALUES (?,?,?,?,?,?,?)''', (data.title, data.notes, data.category_id, data.member_id,
                                     data.priority, data.lead_days, timestamp())).lastrowid
+    db.execute('UPDATE tasks SET contract_json=? WHERE id=?', (data.contract.model_dump_json() if data.contract else 'null', task_id))
     rule_id = new_rule(db, task_id, data.rule)
     initial = data.due_date or data.rule.initial()
     event(db, task_id, 'created', {'rule_id': rule_id, 'due_date': initial.isoformat()})
@@ -121,8 +126,24 @@ def create_task(db, data: TaskInput, today: date):
     return task_id
 
 
+def contract_input(data, initial=False):
+    if not data.contract:
+        return data
+    _, reminder = data.contract.dates()
+    return data.model_copy(update={
+        'rule': Rule(kind='once', interval=1, unit='day', anchor=reminder),
+        'lead_days': 0,
+        'due_date': reminder if initial else data.due_date,
+    })
+
+
 def update_task(db, task_id, data):
-    check_version(db, task_id, data.version)
+    previous = check_version(db, task_id, data.version)
+    if 'contract' not in data.model_fields_set:
+        data = data.model_copy(update={'contract': Contract.model_validate_json(previous['contract_json']) if previous['contract_json'] != 'null' else None})
+    if data.contract:
+        old = Contract.model_validate_json(previous['contract_json']) if previous['contract_json'] != 'null' else None
+        data = contract_input(data, initial=not old or old.dates()[1] != data.contract.dates()[1])
     validate_relations(db, data.category_id, data.member_id)
     state = db.execute('SELECT * FROM task_states WHERE task_id=?', (task_id,)).fetchone()
     current = get_rule(db, state['rule_id'])
@@ -134,6 +155,7 @@ def update_task(db, task_id, data):
         replay(db, task_id)
     db.execute('''UPDATE tasks SET title=?,notes=?,category_id=?,member_id=?,priority=?,lead_days=?,version=version+1
             WHERE id=?''', (data.title, data.notes, data.category_id, data.member_id, data.priority, data.lead_days, task_id))
+    db.execute('UPDATE tasks SET contract_json=? WHERE id=?', (data.contract.model_dump_json() if data.contract else 'null', task_id))
 
 
 TASK_QUERY = '''SELECT t.*,s.rule_id,s.scheduled_date,s.due_date,s.last_completed,s.completion_count,s.paused,s.archived,
@@ -144,6 +166,11 @@ TASK_QUERY = '''SELECT t.*,s.rule_id,s.scheduled_date,s.due_date,s.last_complete
 
 def serialize(row, today):
     task = dict(row)
+    raw_contract = task.pop('contract_json')
+    contract = Contract.model_validate_json(raw_contract) if raw_contract != 'null' else None
+    task['contract'] = contract.model_dump(mode='json') if contract else None
+    task['contract_deadline'] = contract.dates()[0].isoformat() if contract else None
+    task['contract_reminder_date'] = contract.dates()[1].isoformat() if contract else None
     task['rule'] = json.loads(task.pop('rule_json'))
     task['paused'] = bool(task['paused'])
     task['archived'] = bool(task['archived'])
@@ -173,7 +200,7 @@ def suggest_category(db, title):
       'Küche': ['kaffee', 'brühgruppe', 'kühlschrank', 'spül', 'backofen', 'küche'],
       'Bad': ['bad', 'dusche', 'toilette', 'wc', 'abfluss'],
       'Schlafzimmer': ['bett', 'matratze'], 'Garten': ['rasen', 'garten', 'hecke'],
-      'Finanzen und Verträge': ['tarif', 'vertrag', 'versicherung', 'strom'],
+      'Finanzen und Verträge': ['tarif', 'vertrag', 'verträge', 'versicherung', 'strom', 'gasvertrag', 'streaming', 'abo', 'finanzen', 'steuer'],
       'Haus und Wartung': ['heizung', 'rauchmelder', 'wartung', 'fenster'],
       'Auto': ['auto', 'reifen', 'tüv'],
     }
@@ -183,3 +210,14 @@ def suggest_category(db, title):
             row = db.execute('SELECT id FROM categories WHERE name=?', (name,)).fetchone()
             return row['id'] if row else None
     return None
+
+
+def merge_contract_categories(db):
+    """Normalize older JSON backups just as migration 005 does for SQLite."""
+    old = db.execute("SELECT id FROM categories WHERE name='Verträge'").fetchone()
+    if not old:
+        return
+    db.execute("INSERT INTO categories(name) VALUES ('Finanzen und Verträge') ON CONFLICT(name) DO NOTHING")
+    target = db.execute("SELECT id FROM categories WHERE name='Finanzen und Verträge'").fetchone()['id']
+    db.execute('UPDATE tasks SET category_id=?,version=version+1 WHERE category_id=?', (target, old['id']))
+    db.execute('DELETE FROM categories WHERE id=?', (old['id'],))

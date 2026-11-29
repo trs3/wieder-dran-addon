@@ -6,9 +6,9 @@ from datetime import date
 from pydantic import ValidationError
 from fastapi import HTTPException
 from .db import connect, migrate, timestamp
-from .models import TaskInput
+from .models import TaskInput, Contract
 from .recurrence import Rule
-from .service import create_task, replay, get_rule, timeline
+from .service import create_task, replay, get_rule, timeline, merge_contract_categories
 from .security import valid_password_hash
 
 TABLES = ['categories', 'members', 'settings', 'credentials', 'tasks', 'recurrence_rules', 'events', 'event_revisions', 'task_states']
@@ -23,6 +23,8 @@ def insert_rows(db, table, rows):
     columns = [r['name'] for r in db.execute(f'PRAGMA table_info({table})')]
     if not isinstance(rows, list) or len(rows) > 200000:
         raise ValueError('Zu viele oder ungültige Datensätze.')
+    if table == 'tasks':
+        rows = [dict(row, contract_json='null') if isinstance(row, dict) and 'contract_json' not in row else row for row in rows]
     for row in rows:
         if not isinstance(row, dict) or set(row) != set(columns):
             raise ValueError(f'Ungültige Spalten in {table}.')
@@ -45,6 +47,7 @@ def validate_backup(data):
             temp.execute(f'DELETE FROM {table}')
         for table in TABLES:
             insert_rows(temp, table, data['tables'][table])
+        merge_contract_categories(temp)
         if [(r['id']) for r in temp.execute('SELECT id FROM members ORDER BY id')] != [1, 2]:
             raise ValueError('Die beiden Haushaltsmitglieder fehlen.')
         for row in temp.execute('SELECT name FROM members UNION ALL SELECT name FROM categories'):
@@ -59,6 +62,11 @@ def validate_backup(data):
             state = temp.execute('SELECT * FROM task_states WHERE task_id=?', (row['id'],)).fetchone()
             if state is None or row['version'] < 1:
                 raise ValueError('Aufgabenzustand fehlt.')
+            contract = Contract.model_validate_json(row['contract_json']) if row['contract_json'] != 'null' else None
+            if contract:
+                rule = get_rule(temp, state['rule_id'])
+                if rule.kind != 'once' or rule.anchor != contract.dates()[1]:
+                    raise ValueError('Vertragsdaten und Erinnerungsregel stimmen nicht überein.')
             TaskInput(title=row['title'], notes=row['notes'], category_id=row['category_id'], member_id=row['member_id'],
                       priority=row['priority'], lead_days=row['lead_days'], rule=get_rule(temp, state['rule_id']))
             events = timeline(temp, row['id'])

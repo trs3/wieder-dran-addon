@@ -1,8 +1,8 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { CalendarDays, ChevronDown, Info, Plus } from "lucide-react";
 import { api, dateLabel, errorMessage, plusDays, post } from "./api";
-import { Modal } from "./UI";
-import type { Rule, Snapshot, Task } from "./types";
+import { FieldHelp, FormField, Modal } from "./UI";
+import type { Contract, Rule, Snapshot, Task } from "./types";
 
 export interface Preset {
   title: string;
@@ -41,6 +41,26 @@ export default function TaskForm({
   const [member, setMember] = useState(source?.member_id?.toString() || "");
   const [priority, setPriority] = useState(source?.priority || "normal");
   const [lead, setLead] = useState(source?.lead_days ?? 7);
+  const [contractEnabled, setContractEnabled] = useState(!!source?.contract);
+  const [contract, setContract] = useState<Contract>(
+    source?.contract || {
+      supplier: "",
+      end_date: null,
+      start_date: snapshot.today,
+      minimum_term: 12,
+      minimum_term_unit: "month",
+      notice_period: 1,
+      notice_unit: "month",
+      reminder_days: 28,
+    },
+  );
+  const contractCategory =
+    snapshot.categories.find((c) => c.id === Number(category))?.name ===
+    "Finanzen und Verträge";
+  const contractSection = contractCategory || !!source?.contract;
+  const contractMode = contractSection && contractEnabled;
+  const [contractDeadline, setContractDeadline] = useState<string | null>(null);
+  const [minimumTermEnd, setMinimumTermEnd] = useState<string | null>(null);
   const [rule, setRule] = useState<Rule>(
     (duplicate?.rule.kind === "completion"
       ? { ...duplicate.rule, anchor: duplicate.due_date ?? snapshot.today }
@@ -71,7 +91,15 @@ export default function TaskForm({
         "/category-suggestion?title=" + encodeURIComponent(title),
       )
         .then((r) => {
-          if (alive) setCategory(r.category_id?.toString() || "");
+          if (alive) {
+            setCategory(r.category_id?.toString() || "");
+            if (
+              snapshot.categories.find((c) => c.id === r.category_id)?.name ===
+              "Finanzen und Verträge"
+            ) {
+              setContractEnabled(true);
+            }
+          }
         })
         .catch(() => {});
     }, 300);
@@ -82,9 +110,21 @@ export default function TaskForm({
   }, [title, categoryTouched]);
   useEffect(() => {
     let alive = true;
+    if (contractMode && !(contract.start_date || contract.end_date)) {
+      setPreview(null);
+      setContractDeadline(null);
+      setMinimumTermEnd(null);
+      setPreviewError("Bitte Vertragsbeginn und Mindestlaufzeit eintragen.");
+      return;
+    }
     const timer = setTimeout(() => {
-      void post<{ due_date: string | null }>("/recurrence/preview", {
+      void post<{
+        due_date: string | null;
+        contract_deadline?: string;
+        minimum_term_end?: string;
+      }>("/recurrence/preview", {
         title: title || "Vorschau",
+        contract: contractMode ? contract : null,
         rule,
         last_completed:
           last ||
@@ -98,12 +138,16 @@ export default function TaskForm({
         .then((r) => {
           if (alive) {
             setPreview(r.due_date);
+            setContractDeadline(r.contract_deadline || null);
+            setMinimumTermEnd(r.minimum_term_end || null);
             setPreviewError("");
           }
         })
         .catch((e) => {
           if (alive) {
             setPreview(null);
+            setContractDeadline(null);
+            setMinimumTermEnd(null);
             setPreviewError(errorMessage(e));
           }
         });
@@ -112,7 +156,7 @@ export default function TaskForm({
       alive = false;
       clearTimeout(timer);
     };
-  }, [rule, last, due, title, task]);
+  }, [rule, last, due, title, task, contract, contractMode]);
   async function submit(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
@@ -127,7 +171,8 @@ export default function TaskForm({
         lead_days: lead,
         rule,
         due_date: due || null,
-        last_completed: last || null,
+        last_completed: contractMode ? null : last || null,
+        contract: contractMode ? contract : null,
         ...(task ? { version: task.version } : {}),
       };
       await api(task ? `/tasks/${task.id}` : "/tasks", {
@@ -158,38 +203,48 @@ export default function TaskForm({
           ? "Aufgabe bearbeiten"
           : duplicate
             ? "Aufgabe duplizieren"
-            : "Eine Sache weniger im Kopf."
+            : "Neue Aufgabe"
       }
       subtitle={
         task
           ? "Eure bisherigen Erledigungen bleiben erhalten."
           : duplicate
             ? "Passe Name und Termin an. Die Kopie startet mit eigenem Verlauf."
-            : "Einmal einrichten. Wir behalten den Rhythmus im Blick."
+            : undefined
       }
       onClose={onClose}
     >
       <form onSubmit={submit} className="task-form">
         <fieldset disabled={busy}>
-          <label>
-            Was steht an?
+          <FormField
+            title="Was steht an?"
+            help="Ein kurzer Name für die Aufgabe. Daraus kann die App einen passenden Bereich vorschlagen."
+          >
             <input
               autoFocus
+              data-dialog-autofocus
               required
               maxLength={200}
               placeholder="z. B. Bettwäsche wechseln"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
             />
-          </label>
+          </FormField>
           <div className="form-grid">
-            <label>
-              Bereich
+            <FormField
+              title="Bereich"
+              help="Gruppiert Aufgaben nach Thema. Die automatische Auswahl schlägt anhand des Namens einen Bereich vor. Bei „Finanzen und Verträge“ erscheinen die zusätzlichen Vertragsfelder."
+            >
               <select
                 value={category}
                 onChange={(e) => {
                   setCategory(e.target.value);
                   setCategoryTouched(true);
+                  setContractEnabled(
+                    snapshot.categories.find(
+                      (c) => c.id === Number(e.target.value),
+                    )?.name === "Finanzen und Verträge",
+                  );
                 }}
               >
                 <option value="">Automatisch / ohne Kategorie</option>
@@ -199,9 +254,11 @@ export default function TaskForm({
                   </option>
                 ))}
               </select>
-            </label>
-            <label>
-              Zuständig
+            </FormField>
+            <FormField
+              title="Zuständig"
+              help="Organisatorische Zuordnung zu einer Person. Gemeinsam / egal bedeutet ohne feste Zuständigkeit. Beide Personen können die Aufgabe weiterhin erledigen."
+            >
               <select
                 value={member}
                 onChange={(e) => setMember(e.target.value)}
@@ -213,114 +270,326 @@ export default function TaskForm({
                   </option>
                 ))}
               </select>
-            </label>
+            </FormField>
           </div>
-          <label>
-            Wie wird der nächste Termin berechnet?
-            <select
-              value={rule.kind}
-              onChange={(e) =>
-                changeRule({
-                  kind: e.target.value as Rule["kind"],
-                  relative: false,
-                })
-              }
-            >
-              <option value="completion">Nach der letzten Erledigung</option>
-              <option value="fixed">Nach festem Kalender</option>
-              <option value="once">Einmalige Aufgabe</option>
-            </select>
-          </label>
-          {rule.kind === "once" && (
-            <div className="segmented">
-              <button
-                type="button"
-                className={!rule.relative ? "active" : ""}
-                onClick={() => changeRule({ relative: false })}
-              >
-                An einem Datum
-              </button>
-              <button
-                type="button"
-                className={rule.relative ? "active" : ""}
-                onClick={() => changeRule({ relative: true })}
-              >
-                Nach einem Zeitraum
-              </button>
+          {contractSection && (
+            <div className="choice-field">
+              <label className="important-toggle">
+                <input
+                  type="checkbox"
+                  checked={contractEnabled}
+                  onChange={(e) => setContractEnabled(e.target.checked)}
+                />
+                Vertragsdaten und Kündigungserinnerung
+              </label>
+              <FieldHelp label="Vertragsdaten und Kündigungserinnerung">
+                Aktiviert die Berechnung aus Vertragsbeginn, Mindestlaufzeit und
+                Kündigungsfrist. Ohne Haken ist es eine normale Aufgabe im
+                Bereich Finanzen und Verträge.
+              </FieldHelp>
             </div>
           )}
-          {(rule.kind !== "once" || rule.relative) && (
-            <div className="interval-input">
-              <span>{rule.kind === "once" ? "Nach" : "Alle"}</span>
-              <input
-                aria-label="Anzahl des Intervalls"
-                type="number"
-                required
-                min="1"
-                max="1000"
-                value={rule.interval}
-                onChange={(e) =>
-                  changeRule({ interval: Number(e.target.value) })
-                }
-              />
-              <select
-                aria-label="Einheit des Intervalls"
-                value={rule.unit}
-                onChange={(e) =>
-                  changeRule({ unit: e.target.value as Rule["unit"] })
-                }
+          {contractMode && (
+            <div className="contract-fields">
+              <FormField
+                title="Anbieter"
+                help="Optional: der Anbieter eures Vertrags. Er wird in der Aufgabe und in den Vertragsdetails angezeigt."
               >
-                <option value="day">Tage</option>
-                <option value="week">Wochen</option>
-                <option value="month">Monate</option>
-                <option value="year">Jahre</option>
-              </select>
+                <input
+                  maxLength={200}
+                  value={contract.supplier}
+                  placeholder="z. B. euer Stromanbieter"
+                  onChange={(e) =>
+                    setContract({ ...contract, supplier: e.target.value })
+                  }
+                />
+              </FormField>
+              <FormField
+                title="Vertragsbeginn"
+                help="Der erste Tag der vereinbarten Mindestlaufzeit. Zusammen mit der Laufzeit wird daraus die erste Kündigungsmöglichkeit berechnet."
+              >
+                <input
+                  type="date"
+                  required={!contract.end_date}
+                  min="1900-01-01"
+                  value={contract.start_date || ""}
+                  onChange={(e) =>
+                    setContract({
+                      ...contract,
+                      start_date: e.target.value || null,
+                      minimum_term: contract.minimum_term ?? 12,
+                    })
+                  }
+                />
+              </FormField>
+              <div className="form-grid">
+                <FormField
+                  title="Mindestlaufzeit"
+                  help="Wie lange der Vertrag mindestens läuft. Danach gilt er weiter als laufend; er endet nicht automatisch."
+                >
+                  <input
+                    type="number"
+                    required={!!contract.start_date}
+                    min={1}
+                    max={1200}
+                    value={contract.minimum_term ?? ""}
+                    onChange={(e) =>
+                      setContract({
+                        ...contract,
+                        minimum_term: e.target.value
+                          ? Number(e.target.value)
+                          : null,
+                      })
+                    }
+                  />
+                </FormField>
+                <FormField
+                  title="Einheit der Mindestlaufzeit"
+                  help="Wählt, ob die Mindestlaufzeit in Monaten oder Jahren angegeben wird. Kurze Monate und Schaltjahre werden berücksichtigt."
+                >
+                  <select
+                    value={contract.minimum_term_unit || "month"}
+                    onChange={(e) =>
+                      setContract({
+                        ...contract,
+                        minimum_term_unit: e.target
+                          .value as Contract["minimum_term_unit"],
+                      })
+                    }
+                  >
+                    <option value="month">Monate</option>
+                    <option value="year">Jahre</option>
+                  </select>
+                </FormField>
+              </div>
+              {!contract.start_date && contract.end_date && (
+                <FormField
+                  title="Ende der Mindestlaufzeit (bisher gespeichert)"
+                  help="Übernommener Termin einer älteren Vertragsaufgabe. Er bleibt gültig, bis du Vertragsbeginn und Mindestlaufzeit ergänzt."
+                >
+                  <input
+                    type="date"
+                    required
+                    value={contract.end_date}
+                    onChange={(e) =>
+                      setContract({ ...contract, end_date: e.target.value })
+                    }
+                  />
+                  <span className="field-hint">
+                    Der bisherige Termin bleibt erhalten. Ergänze den Beginn und
+                    die Laufzeit, um ihn daraus zu berechnen.
+                  </span>
+                </FormField>
+              )}
+              <div className="form-grid">
+                <FormField
+                  title="Kündigungsfrist"
+                  help="Die in eurem Vertrag vereinbarte Frist. Sie wird vom Ende der Mindestlaufzeit abgezogen, um den spätesten Termin für die erste Kündigungsmöglichkeit zu berechnen."
+                >
+                  <input
+                    type="number"
+                    required
+                    min={0}
+                    max={3650}
+                    value={contract.notice_period}
+                    onChange={(e) =>
+                      setContract({
+                        ...contract,
+                        notice_period: Number(e.target.value),
+                      })
+                    }
+                  />
+                </FormField>
+                <FormField
+                  title="Einheit der Kündigungsfrist"
+                  help="Gebt die Kündigungsfrist in Tagen oder Kalendermonaten an, wie sie im Vertrag steht."
+                >
+                  <select
+                    value={contract.notice_unit}
+                    onChange={(e) =>
+                      setContract({
+                        ...contract,
+                        notice_unit: e.target.value as Contract["notice_unit"],
+                      })
+                    }
+                  >
+                    <option value="day">Tage</option>
+                    <option value="month">Monate</option>
+                  </select>
+                </FormField>
+              </div>
+              <FormField
+                title="Wie viele Tage vor der Kündigungsfrist erinnern?"
+                help="So viele Tage vor dem berechneten Kündigungstermin wird die Vertragsprüfung fällig. Beispiel: 28 bedeutet vier Wochen Zeit zum Prüfen oder Wechseln."
+              >
+                <input
+                  type="number"
+                  required
+                  min={0}
+                  max={365}
+                  value={contract.reminder_days}
+                  onChange={(e) =>
+                    setContract({
+                      ...contract,
+                      reminder_days: Number(e.target.value),
+                    })
+                  }
+                />
+              </FormField>
+              {minimumTermEnd && (
+                <p className="field-hint">
+                  Mindestlaufzeit bis:{" "}
+                  <strong>{dateLabel(minimumTermEnd, true)}</strong>
+                </p>
+              )}
+              {contractDeadline && (
+                <p className="field-hint">
+                  Kündigung zur ersten Möglichkeit bis:{" "}
+                  <strong>{dateLabel(contractDeadline, true)}</strong>
+                </p>
+              )}
+              <p className="field-hint">
+                Der Vertrag läuft nach der Mindestlaufzeit weiter. Die einmalige
+                Erinnerung hilft beim rechtzeitigen Prüfen oder Wechseln.
+              </p>
             </div>
           )}
-          <label>
-            {rule.kind === "once" && rule.relative
-              ? "Ausgangsdatum (z. B. Vertragsabschluss)"
-              : rule.kind === "fixed"
-                ? "Startdatum des festen Rhythmus"
-                : "Erstes Fälligkeitsdatum"}
-            <input
-              type="date"
-              required
-              value={rule.anchor}
-              onChange={(e) => changeRule({ anchor: e.target.value })}
-            />
-          </label>
-          {rule.kind === "fixed" && rule.unit === "week" && (
-            <label>
-              Wochentag
-              <select
-                value={new Date(rule.anchor + "T12:00:00").getDay()}
-                onChange={(e) => {
-                  const current = new Date(rule.anchor + "T12:00:00").getDay();
-                  changeRule({
-                    anchor: plusDays(
-                      rule.anchor,
-                      (Number(e.target.value) - current + 7) % 7,
-                    ),
-                  });
-                }}
+          {!contractMode && (
+            <>
+              <FormField
+                title="Wie wird der nächste Termin berechnet?"
+                help="Nach der letzten Erledigung: Der Abstand beginnt mit dem tatsächlichen Erledigungsdatum. Nach festem Kalender: Der ursprüngliche Rhythmus bleibt bestehen. Einmalige Aufgabe: Nach dem Erledigen ist sie abgeschlossen."
               >
-                {weekdays.map((d, i) => (
-                  <option key={d} value={i}>
-                    {d}
+                <select
+                  value={rule.kind}
+                  onChange={(e) =>
+                    changeRule({
+                      kind: e.target.value as Rule["kind"],
+                      relative: false,
+                    })
+                  }
+                >
+                  <option value="completion">
+                    Nach der letzten Erledigung
                   </option>
-                ))}
-              </select>
-            </label>
+                  <option value="fixed">Nach festem Kalender</option>
+                  <option value="once">Einmalige Aufgabe</option>
+                </select>
+              </FormField>
+              {rule.kind === "once" && (
+                <div className="field-label">
+                  <span>Termin wählen</span>
+                  <FieldHelp label="Terminart">
+                    An einem Datum nutzt einen festen Tag. Nach einem Zeitraum
+                    addiert den gewählten Abstand zum Ausgangsdatum.
+                  </FieldHelp>
+                </div>
+              )}
+              {rule.kind === "once" && (
+                <div className="segmented">
+                  <button
+                    type="button"
+                    className={!rule.relative ? "active" : ""}
+                    onClick={() => changeRule({ relative: false })}
+                  >
+                    An einem Datum
+                  </button>
+                  <button
+                    type="button"
+                    className={rule.relative ? "active" : ""}
+                    onClick={() => changeRule({ relative: true })}
+                  >
+                    Nach einem Zeitraum
+                  </button>
+                </div>
+              )}
+              {(rule.kind !== "once" || rule.relative) && (
+                <div className="interval-input">
+                  <span>{rule.kind === "once" ? "Nach" : "Alle"}</span>
+                  <FieldHelp label="Wiederholungsabstand">
+                    Zahl und Einheit bilden den Abstand, zum Beispiel alle 2
+                    Wochen. Bei einer einmaligen Aufgabe wird dieser Zeitraum
+                    zum Ausgangsdatum addiert.
+                  </FieldHelp>
+                  <input
+                    aria-label="Anzahl des Intervalls"
+                    type="number"
+                    required
+                    min="1"
+                    max="1000"
+                    value={rule.interval}
+                    onChange={(e) =>
+                      changeRule({ interval: Number(e.target.value) })
+                    }
+                  />
+                  <select
+                    aria-label="Einheit des Intervalls"
+                    value={rule.unit}
+                    onChange={(e) =>
+                      changeRule({ unit: e.target.value as Rule["unit"] })
+                    }
+                  >
+                    <option value="day">Tage</option>
+                    <option value="week">Wochen</option>
+                    <option value="month">Monate</option>
+                    <option value="year">Jahre</option>
+                  </select>
+                </div>
+              )}
+              <FormField
+                title={
+                  rule.kind === "once" && rule.relative
+                    ? "Ausgangsdatum (z. B. Vertragsabschluss)"
+                    : rule.kind === "fixed"
+                      ? "Startdatum des festen Rhythmus"
+                      : "Erstes Fälligkeitsdatum"
+                }
+                help="Startpunkt für die Terminberechnung. Beim festen Kalender legt dieses Datum den Rhythmus fest. Bei einer einmaligen Aufgabe nach einem Zeitraum wird der gewählte Abstand zu diesem Ausgangsdatum addiert."
+              >
+                <input
+                  type="date"
+                  required
+                  value={rule.anchor}
+                  onChange={(e) => changeRule({ anchor: e.target.value })}
+                />
+              </FormField>
+              {rule.kind === "fixed" && rule.unit === "week" && (
+                <FormField
+                  title="Wochentag"
+                  help="Legt den Wochentag für den festen Wochenrhythmus fest. Der nächste Termin wird passend zu diesem Tag berechnet."
+                >
+                  <select
+                    value={new Date(rule.anchor + "T12:00:00").getDay()}
+                    onChange={(e) => {
+                      const current = new Date(
+                        rule.anchor + "T12:00:00",
+                      ).getDay();
+                      changeRule({
+                        anchor: plusDays(
+                          rule.anchor,
+                          (Number(e.target.value) - current + 7) % 7,
+                        ),
+                      });
+                    }}
+                  >
+                    {weekdays.map((d, i) => (
+                      <option key={d} value={i}>
+                        {d}
+                      </option>
+                    ))}
+                  </select>
+                </FormField>
+              )}
+              <p className="field-hint">
+                <Info size={15} />
+                {rule.kind === "completion"
+                  ? "Der Abstand beginnt mit der tatsächlichen Erledigung neu."
+                  : rule.kind === "fixed"
+                    ? "Der Kalender-Rhythmus bleibt auch bei späterer Erledigung erhalten. Kurze Monate: letzter Monatstag."
+                    : "Nach der Erledigung ist diese Aufgabe abgeschlossen."}
+              </p>
+            </>
           )}
-          <p className="field-hint">
-            <Info size={15} />
-            {rule.kind === "completion"
-              ? "Der Abstand beginnt mit der tatsächlichen Erledigung neu."
-              : rule.kind === "fixed"
-                ? "Der Kalender-Rhythmus bleibt auch bei späterer Erledigung erhalten. Kurze Monate: letzter Monatstag."
-                : "Nach der Erledigung ist diese Aufgabe abgeschlossen."}
-          </p>
           <button
             type="button"
             className="advanced-toggle"
@@ -332,8 +601,10 @@ export default function TaskForm({
           </button>
           {advanced && (
             <div className="advanced-fields">
-              <label>
-                Notizen
+              <FormField
+                title="Notizen"
+                help="Optionale Hinweise, die in den Aufgabendetails erscheinen."
+              >
                 <textarea
                   rows={3}
                   maxLength={10000}
@@ -341,36 +612,46 @@ export default function TaskForm({
                   onChange={(e) => setNotes(e.target.value)}
                   placeholder="Was hilft euch bei dieser Aufgabe?"
                 />
-              </label>
+              </FormField>
               <div className="form-grid">
-                <label>
-                  Priorität
-                  <select
-                    value={priority}
-                    onChange={(e) =>
-                      setPriority(e.target.value as Task["priority"])
-                    }
+                <div className="choice-field">
+                  <label className="important-toggle">
+                    <input
+                      type="checkbox"
+                      checked={priority === "high"}
+                      onChange={(e) =>
+                        setPriority(e.target.checked ? "high" : "normal")
+                      }
+                    />
+                    Als wichtig markieren
+                  </label>
+                  <FieldHelp label="Wichtig">
+                    Markiert die Aufgabe mit !!! hinter dem Namen und ! in der
+                    Zeitleiste. Überfällige wichtige Aufgaben werden kräftiger
+                    rot hervorgehoben.
+                  </FieldHelp>
+                </div>
+                {!contractMode && (
+                  <FormField
+                    title="Vorlauf in Tagen"
+                    help="So viele Tage vor der Fälligkeit erscheint die Aufgabe unter Demnächst. Bei 7 Tagen Vorlauf wird eine am 20. fällige Aufgabe ab dem 13. angezeigt. Die Fälligkeit und die Farben ändern sich dadurch nicht. 0 bedeutet: erst am Fälligkeitstag hervorheben."
                   >
-                    <option value="normal">Normal</option>
-                    <option value="high">Hoch</option>
-                    <option value="low">Niedrig</option>
-                  </select>
-                </label>
-                <label>
-                  Vorlauf in Tagen
-                  <input
-                    type="number"
-                    min="0"
-                    max="365"
-                    required
-                    value={lead}
-                    onChange={(e) => setLead(Number(e.target.value))}
-                  />
-                </label>
+                    <input
+                      type="number"
+                      min="0"
+                      max="365"
+                      required
+                      value={lead}
+                      onChange={(e) => setLead(Number(e.target.value))}
+                    />
+                  </FormField>
+                )}
               </div>
-              {!task && (
-                <label>
-                  Zuletzt erledigt (optional)
+              {!task && !contractMode && (
+                <FormField
+                  title="Zuletzt erledigt (optional)"
+                  help="Trägt beim Anlegen eine frühere Erledigung in den Verlauf ein. Bei Nach der letzten Erledigung wird der nächste Termin aus diesem Datum und dem Intervall berechnet."
+                >
                   <input
                     type="date"
                     max={snapshot.today}
@@ -383,24 +664,32 @@ export default function TaskForm({
                   <span className="field-hint">
                     Wird als Erledigung in den Verlauf übernommen.
                   </span>
-                </label>
+                </FormField>
               )}
-              <label>
-                {task
-                  ? "Aktuelle Fälligkeit neu festlegen"
-                  : "Abweichende erste Fälligkeit (optional)"}
-                <input
-                  type="date"
-                  value={due}
-                  onChange={(e) => setDue(e.target.value)}
-                />
-              </label>
+              {!contractMode && (
+                <FormField
+                  title={
+                    task
+                      ? "Aktuelle Fälligkeit neu festlegen"
+                      : "Abweichende erste Fälligkeit (optional)"
+                  }
+                  help="Überschreibt den berechneten ersten Termin für diese Aufgabe. Das gewählte Intervall bleibt erhalten. Leer lassen, um die automatische Berechnung zu nutzen. Beim Bearbeiten wird stattdessen die aktuelle Fälligkeit neu festgelegt."
+                >
+                  <input
+                    type="date"
+                    value={due}
+                    onChange={(e) => setDue(e.target.value)}
+                  />
+                </FormField>
+              )}
             </div>
           )}
           <div className="date-preview">
             <CalendarDays size={20} />
             <div>
-              <span>Nächste Fälligkeit</span>
+              <span>
+                {contractMode ? "Erinnerung ab" : "Nächste Fälligkeit"}
+              </span>
               <strong>
                 {previewError
                   ? "Bitte Eingaben prüfen"

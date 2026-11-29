@@ -73,7 +73,7 @@ def create_app(db_path=None, password=None, secure_cookie=None, origin=None):
             db.close()
         yield
 
-    app = FastAPI(title='Wieder dran!', version='1.0.0', lifespan=lifespan,
+    app = FastAPI(title='Wieder dran!', version='1.1.0', lifespan=lifespan,
                   docs_url=None, redoc_url=None, openapi_url=None)
     app.state.db_path = path
     app.state.origin = configured_origin
@@ -185,6 +185,10 @@ def create_app(db_path=None, password=None, secure_cookie=None, origin=None):
 
     @app.post('/api/recurrence/preview')
     def recurrence_preview(data: TaskInput, session: Session):
+        if data.contract:
+            deadline, reminder = data.contract.dates()
+            return {'due_date': reminder.isoformat(), 'contract_deadline': deadline.isoformat(),
+                    **({'minimum_term_end': data.contract.end_date.isoformat()} if data.contract.start_date else {})}
         if data.last_completed and data.last_completed > app.state.today():
             raise HTTPException(422, 'Erledigungen dürfen nicht in der Zukunft liegen.')
         due = None if data.last_completed and data.rule.kind == 'once' else data.due_date or (next_due(data.rule, data.rule.initial(), data.last_completed)
@@ -268,7 +272,8 @@ def create_app(db_path=None, password=None, secure_cookie=None, origin=None):
             for due, projected in forecast(rule, date.fromisoformat(task['scheduled_date']), date.fromisoformat(task['due_date']), end, limit=4000, reference=app.state.today()):
                 if start <= due <= end:
                     items.append({'task_id': task['id'], 'title': task['title'], 'date': due.isoformat(),
-                                  'projected': projected, 'category_name': task['category_name'], 'member_id': task['member_id']})
+                                  'projected': projected, 'category_name': task['category_name'], 'member_id': task['member_id'],
+                                  'priority': task['priority']})
         return sorted(items, key=lambda x: (x['date'], x['task_id']))
 
     @app.get('/api/history')

@@ -1,5 +1,5 @@
 /* Only cache the application shell. Household data and API requests always use the network. */
-const CACHE = "wieder-dran-shell-v2";
+const CACHE = "wieder-dran-shell-v3";
 self.addEventListener("install", (event) => {
   self.skipWaiting();
   event.waitUntil(

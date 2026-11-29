@@ -21,7 +21,7 @@ import {
   post,
   ruleLabel,
 } from "./api";
-import { Modal } from "./UI";
+import { ImportantMark, Modal } from "./UI";
 import type { JournalEvent, Snapshot, Task } from "./types";
 
 export type TaskAction =
@@ -258,7 +258,16 @@ export default function TaskDetail({
   const actionable = task && !task.archived && !task.paused && !!task.due_date;
   return (
     <Modal
-      title={task?.title || "Aufgabe wird geladen …"}
+      bodyClassName="task-detail-body"
+      title={
+        task ? (
+          <>
+            {task.title} {task.priority === "high" && <ImportantMark />}
+          </>
+        ) : (
+          "Aufgabe wird geladen …"
+        )
+      }
       subtitle={task?.category_name || undefined}
       headerActions={
         <button
@@ -282,6 +291,15 @@ export default function TaskDetail({
       )}
       {task && (
         <>
+          {actionable && (
+            <button
+              className="button primary full detail-complete"
+              onClick={() => onAction(task, "complete")}
+            >
+              <Check size={18} />
+              An anderem Tag erledigt
+            </button>
+          )}
           {editOpen && (
             <div
               className="detail-actions detail-edit-actions"
@@ -341,7 +359,9 @@ export default function TaskDetail({
             </div>
           )}
           <div className="detail-rule">
-            <span>{ruleLabel(task.rule)}</span>
+            <span>
+              {task.contract ? "Vertrag prüfen" : ruleLabel(task.rule)}
+            </span>
             <small>
               {task.rule.kind === "completion"
                 ? "Nach tatsächlicher Erledigung"
@@ -350,6 +370,59 @@ export default function TaskDetail({
                   : "Einmalige Aufgabe"}
             </small>
           </div>
+          {task.contract && (
+            <section className="contract-fields" aria-label="Vertragsdaten">
+              {task.contract.supplier && (
+                <p>
+                  Anbieter: <strong>{task.contract.supplier}</strong>
+                </p>
+              )}
+              {task.contract.start_date && (
+                <p>
+                  Vertragsbeginn:{" "}
+                  <strong>{dateLabel(task.contract.start_date, true)}</strong>
+                </p>
+              )}
+              {task.contract.minimum_term && (
+                <p>
+                  Mindestlaufzeit:{" "}
+                  <strong>
+                    {task.contract.minimum_term}{" "}
+                    {task.contract.minimum_term_unit === "year"
+                      ? "Jahr(e)"
+                      : "Monat(e)"}
+                  </strong>
+                </p>
+              )}
+              <p>
+                Mindestlaufzeit bis:{" "}
+                <strong>{dateLabel(task.contract.end_date, true)}</strong>
+              </p>
+              <p>
+                Kündigungsfrist:{" "}
+                <strong>
+                  {task.contract.notice_period}{" "}
+                  {task.contract.notice_unit === "month"
+                    ? "Monat(e)"
+                    : "Tag(e)"}
+                </strong>
+              </p>
+              <p>
+                Kündigung zur ersten Möglichkeit bis:{" "}
+                <strong>{dateLabel(task.contract_deadline, true)}</strong>
+              </p>
+              <p>
+                Erinnerung ab:{" "}
+                <strong>{dateLabel(task.contract_reminder_date, true)}</strong>
+              </p>
+              <p className="field-hint">
+                Der Vertrag endet damit nicht automatisch. Nach einem Wechsel
+                oder einer Verlängerung über „Bearbeiten“ den neuen
+                Vertragsbeginn und die Laufzeit eintragen. Die Prüfung wird dann
+                erneut fällig.
+              </p>
+            </section>
+          )}
           {task.notes && <p className="detail-notes">{task.notes}</p>}
           <div className="detail-facts">
             <div>
@@ -381,15 +454,6 @@ export default function TaskDetail({
               Regulärer Termin: {dateLabel(task.scheduled_date)} · aktuell
               verschoben
             </p>
-          )}
-          {actionable && (
-            <button
-              className="button primary full detail-complete"
-              onClick={() => onAction(task, "complete")}
-            >
-              <Check size={18} />
-              Erledigen mit Datum
-            </button>
           )}
           <div className="section-heading detail-history-heading">
             <h3>Der Verlauf</h3>

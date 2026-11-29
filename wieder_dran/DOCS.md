@@ -5,7 +5,7 @@ Die App läuft wie „Was essen wir?“ als eigener Dienst in Home Assistant OS,
 ## Lokale Installation vom Mac
 
 1. In einer bisherigen WiederDran-Installation unter **Verlauf → Einstellungen** eine JSON-Sicherung herunterladen.
-2. `wieder-dran-homeassistant-1.0.0.zip` entpacken. Der enthaltene Ordner `wieder_dran` enthält direkt `config.json`, `Dockerfile`, `run.py`, `backend/`, `frontend/` und `scripts/`.
+2. `wieder-dran-homeassistant-1.1.0.zip` entpacken. Der enthaltene Ordner `wieder_dran` enthält direkt `config.json`, `Dockerfile`, `run.py`, `backend/`, `frontend/` und `scripts/`.
 3. In Home Assistant die App **Samba share** installieren und konfigurieren. Im Mac-Finder mit `⌘K` zu `smb://homeassistant.local` oder zur IP der HA-VM verbinden.
 4. Den vollständigen Ordner `wieder_dran` in die Freigabe **local_apps** kopieren (bei älteren Versionen **addons**). Es muss direkt `local_apps/wieder_dran/config.json` entstehen, ohne zusätzliche Ordnerebene.
 5. In **Einstellungen → Apps → App installieren** (älter: **Add-ons → Add-on-Store**) im Menü **Nach Updates suchen** wählen und neu laden. Unter den lokalen Apps **Wieder dran! → Installieren** wählen.
@@ -75,3 +75,16 @@ python3 scripts/package-homeassistant.py --repository-url https://github.com/DEI
 Das zusätzliche Repository-ZIP enthält Metadaten und README. Die Beispieladresse durch die tatsächliche Repository-Adresse ersetzen, den ZIP-Inhalt in dessen Wurzel veröffentlichen und erst dann diese Adresse im HA-App-Store unter **Repositories** hinzufügen. Das Skript veröffentlicht nichts selbst.
 
 Ein isolierter Container-Test ist mit `./scripts/check-docker.sh --homeassistant` möglich. Er baut aus dem erzeugten ZIP und prüft Weboberfläche, Anmeldung, Aufgabe, Erledigung, Sicherung und Datenerhalt nach Neustart in einem eigenen Testvolume. Dies ersetzt keine Installation im echten HA-Supervisor. Tatsächlich ausgeführte Prüfungen sind im Projekt unter `docs/TESTS.md` dokumentiert.
+
+
+## Neu in 1.1.0
+
+- Das App-Logo öffnet die Heute-Ansicht, auch mobil.
+- Planung als 30-Tage-Zeitstrahl mit 14 sichtbaren Tagen, horizontalem Scrollen und schraffierten Prognosen.
+- „Wichtig“ zeigt !!! hinter dem Namen und ! in der Zeitleiste.
+- „Finanzen und Verträge“ bietet Anbieter, Vertragsbeginn, Mindestlaufzeit, Kündigungsfrist und Erinnerungsvorlauf. Die zusätzliche Kategorie „Verträge“ wird einschließlich ihrer Aufgaben automatisch zusammengeführt.
+- Neue Vertragsangaben berechnen die erste Kündigungsmöglichkeit aus dem Beginn und der Mindestlaufzeit. Der Vertrag läuft danach weiter; die Prüfung ist eine einmalige Erinnerung.
+- Direkter Bearbeiten-Button auf Aufgaben, einheitliche neutrale Aktionsbuttons, überarbeitete Detailabstände und kleine Formularhilfen.
+- Gelbes iOS-App-Symbol mit zwei Pfeilen. Bei einem bereits gespeicherten alten Symbol die Web-App gegebenenfalls erneut zum Home-Bildschirm hinzufügen.
+
+Vor dem Update eine Sicherung anlegen. Normales App-Update installieren; nicht deinstallieren. Neue Datenbankmigrationen werden beim Start ausgeführt. Vorhandene Aufgaben und Vertragsdaten bleiben erhalten. Ältere JSON-Sicherungen werden weiterhin unterstützt; die ehemalige Kategorie „Verträge“ wird beim Import ebenfalls zusammengeführt.

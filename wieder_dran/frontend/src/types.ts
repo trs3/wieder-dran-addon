@@ -17,7 +17,20 @@ export type Status =
   | "paused"
   | "archived"
   | "completed";
+export interface Contract {
+  supplier: string;
+  end_date: string | null;
+  start_date: string | null;
+  minimum_term: number | null;
+  minimum_term_unit: "month" | "year";
+  notice_period: number;
+  notice_unit: "day" | "month";
+  reminder_days: number;
+}
 export interface Task {
+  contract: Contract | null;
+  contract_deadline: string | null;
+  contract_reminder_date: string | null;
   id: number;
   title: string;
   notes: string;
@@ -71,6 +84,7 @@ export interface Snapshot {
   settings: { theme?: string };
 }
 export interface PlanItem {
+  priority: Task["priority"];
   task_id: number;
   title: string;
   date: string;
