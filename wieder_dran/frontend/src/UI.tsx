@@ -310,12 +310,14 @@ export function TaskCard({
   onOpen,
   onEdit,
   pending,
+  completing = false,
 }: {
   task: Task;
   onComplete: () => void;
   onOpen: () => void;
   onEdit: () => void;
   pending: boolean;
+  completing?: boolean;
 }) {
   const actionable = !task.paused && !task.archived && !!task.due_date;
   // Color follows the effective due date, independently of lead-time filters.
@@ -331,75 +333,85 @@ export function TaskCard({
             ? "soon"
             : "distant";
   return (
-    <article
-      className={`task-card ${task.status} tone-${tone} ${task.priority === "high" ? "important" : ""}`}
+    <div
+      className={`task-completion-shell ${completing ? "is-completing" : ""}`}
     >
-      <div className={`due-badge ${tone}`}>
-        <DueLabel task={task} />
-      </div>
-      <div className="task-body">
-        <button
-          className="task-text"
-          onClick={onOpen}
-          aria-label={`${task.title} öffnen`}
+      <div className="task-completion-content">
+        <article
+          className={`task-card ${task.status} tone-${tone} ${task.priority === "high" ? "important" : ""}`}
         >
-          {task.due_date && (
-            <time className="due-date" dateTime={task.due_date}>
-              {new Intl.DateTimeFormat("de-DE", {
-                day: "2-digit",
-                month: "2-digit",
-                year: "numeric",
-              }).format(new Date(task.due_date + "T12:00:00"))}
-            </time>
-          )}
-          <span className="task-title">
-            {task.title}
-            {task.priority === "high" && <ImportantMark />}
-          </span>
-          <span className="task-meta">
-            <span>{task.category_name || "Ohne Kategorie"}</span>
-            <span>
-              {task.contract ? "Vertrag prüfen" : ruleLabel(task.rule)}
-            </span>
-            {task.contract_deadline && (
-              <span>Kündigen bis {dateLabel(task.contract_deadline)}</span>
-            )}
-            {task.contract?.supplier && <span>{task.contract.supplier}</span>}
-            {task.last_completed && (
-              <span>Zuletzt am: {dateLabel(task.last_completed)}</span>
-            )}
-            {task.member_name && (
-              <span className="task-member">
-                <UserRound size={12} />
-                {task.member_name}
-              </span>
-            )}
-          </span>
-        </button>
-        <div className="task-actions">
-          <button
-            disabled={pending}
-            className="complete-button task-edit-button"
-            onClick={onEdit}
-            aria-label={`${task.title} bearbeiten`}
-            title="Aufgabe bearbeiten"
-          >
-            <Pencil size={21} />
-          </button>
-          {actionable && (
+          <div className={`due-badge ${tone}`}>
+            <DueLabel task={task} />
+          </div>
+          <div className="task-body">
             <button
-              disabled={pending}
-              className="complete-button"
-              onClick={onComplete}
-              aria-label={`${task.title} erledigen`}
-              title="Erledigt"
+              className="task-text"
+              onClick={onOpen}
+              aria-label={`${task.title} öffnen`}
             >
-              <Check size={21} />
+              {task.due_date && (
+                <time className="due-date" dateTime={task.due_date}>
+                  {new Intl.DateTimeFormat("de-DE", {
+                    day: "2-digit",
+                    month: "2-digit",
+                    year: "numeric",
+                  }).format(new Date(task.due_date + "T12:00:00"))}
+                </time>
+              )}
+              <span className="task-title">
+                {task.title}
+                {task.priority === "high" && <ImportantMark />}
+              </span>
+              <span className="task-meta">
+                <span>{task.category_name || "Ohne Kategorie"}</span>
+                <span>
+                  {task.contract ? "Vertrag prüfen" : ruleLabel(task.rule)}
+                </span>
+                {task.contract_deadline && (
+                  <span>Kündigen bis {dateLabel(task.contract_deadline)}</span>
+                )}
+                {task.contract?.supplier && (
+                  <span>{task.contract.supplier}</span>
+                )}
+                {task.last_completed && (
+                  <span>Zuletzt am: {dateLabel(task.last_completed)}</span>
+                )}
+                {task.member_name && (
+                  <span className="task-member">
+                    <UserRound size={12} />
+                    {task.member_name}
+                  </span>
+                )}
+              </span>
             </button>
-          )}
-        </div>
+            <div className="task-actions">
+              <button
+                disabled={pending}
+                className="complete-button task-edit-button"
+                onClick={onEdit}
+                aria-label={`${task.title} bearbeiten`}
+                title="Aufgabe bearbeiten"
+              >
+                <Pencil size={21} />
+              </button>
+              {actionable && (
+                <button
+                  disabled={pending || task.completed_today}
+                  className={`complete-button ${completing ? "completion-success" : ""}`}
+                  onClick={onComplete}
+                  aria-label={`${task.title} erledigen`}
+                  title={
+                    task.completed_today ? "Heute bereits erledigt" : "Erledigt"
+                  }
+                >
+                  <Check size={21} />
+                </button>
+              )}
+            </div>
+          </div>
+        </article>
       </div>
-    </article>
+    </div>
   );
 }
 

@@ -46,6 +46,7 @@ export interface Task {
   scheduled_date: string | null;
   last_completed: string | null;
   completion_count: number;
+  completed_today: boolean;
   paused: boolean;
   archived: boolean;
   status: Status;

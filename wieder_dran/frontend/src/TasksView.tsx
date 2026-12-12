@@ -16,6 +16,7 @@ import {
 import type { useTaskFilters } from "./hooks/useTaskFilters";
 import type { Snapshot, Task } from "./types";
 import { EmptyState, TaskCard } from "./UI";
+import { AnimatedCount } from "./AnimatedCount";
 import { presets, type Preset } from "./TaskForm";
 
 export default function TasksView({
@@ -24,6 +25,7 @@ export default function TasksView({
   tab,
   connected,
   pending,
+  completing,
   onCreate,
   onOpen,
   onEdit,
@@ -34,6 +36,7 @@ export default function TasksView({
   tab: "today" | "tasks";
   connected: boolean;
   pending: Set<number>;
+  completing: Map<number, Task>;
   onCreate: (preset?: Preset) => void;
   onOpen: (id: number) => void;
   onEdit: (task: Task) => void;
@@ -120,6 +123,7 @@ export default function TasksView({
             <TaskCard
               key={t.id}
               task={t}
+              completing={completing.has(t.id)}
               pending={pending.has(t.id) || !connected}
               onOpen={() => onOpen(t.id)}
               onEdit={() => onEdit(t)}
@@ -184,7 +188,7 @@ export default function TasksView({
               <ChevronRight size={15} />
             </div>
             <div className="summary-bottom">
-              <strong>{counts.overdue}</strong>
+              <AnimatedCount value={counts.overdue} />
             </div>
           </button>
           <button
@@ -199,7 +203,7 @@ export default function TasksView({
               <ChevronRight size={15} />
             </div>
             <div className="summary-bottom">
-              <strong>{counts.today}</strong>
+              <AnimatedCount value={counts.today} />
             </div>
           </button>
           <button
@@ -216,7 +220,7 @@ export default function TasksView({
               <ChevronRight size={15} />
             </div>
             <div className="summary-bottom">
-              <strong>{counts.week}</strong>
+              <AnimatedCount value={counts.week} />
             </div>
           </button>
         </div>

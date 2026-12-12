@@ -30,6 +30,7 @@ export function useHousehold(
       if (request !== generation.current) return;
       setSnapshot(result);
       setConnected(true);
+      return result;
     } catch (error) {
       if (request !== generation.current) return;
       if (error instanceof ApiError && error.status === 401) logout();

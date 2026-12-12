@@ -1,5 +1,14 @@
 # Änderungen
 
+## 1.1.1
+
+- Animierter grüner Haken und sanftes Ausblenden nach erfolgreicher Erledigung.
+- Zufälliges Konfetti, wenn alle heute fälligen und überfälligen Aufgaben erledigt sind.
+- Gleichmäßige Fallbewegung und Drehung ohne unsichtbare Zwischenphasen.
+- Übersichtszahlen zählen bei Änderungen sanft hoch und herunter.
+- Reduzierte Bewegung wird für alle neuen Animationen berücksichtigt.
+- Bereits am selben Tag erledigte Aufgaben sind gegen versehentliche doppelte Erledigungen gesperrt.
+
 ## 1.1.0
 
 - App-Logo führt auf Desktop und iPhone zur Heute-Ansicht.

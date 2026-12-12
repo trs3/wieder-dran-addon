@@ -56,6 +56,8 @@ export function ActionDialog({
   const [member, setMember] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const alreadyCompleted =
+    action === "complete" && task.completed_today && date === snapshot.today;
   const titles: Record<TaskAction, string> = {
     complete: "Aufgabe erledigen",
     snooze: "Ein bisschen später.",
@@ -180,7 +182,16 @@ export function ActionDialog({
               {error}
             </p>
           )}
-          <button className="button primary full" disabled={busy}>
+          {alreadyCompleted && (
+            <p role="status">
+              Heute bereits erledigt. Wähle für einen Nachtrag einen anderen
+              Tag.
+            </p>
+          )}
+          <button
+            className="button primary full"
+            disabled={busy || alreadyCompleted}
+          >
             {busy
               ? "Wird gespeichert …"
               : action === "complete"

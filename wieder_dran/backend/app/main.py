@@ -171,7 +171,8 @@ def create_app(db_path=None, password=None, secure_cookie=None, origin=None):
         # A read transaction gives tasks, categories and members one consistent snapshot.
         db.execute('BEGIN')
         current = app.state.today()
-        tasks = [service.serialize(r, current) for r in db.execute(service.TASK_QUERY + ' ORDER BY s.due_date,t.id')]
+        tasks = [service.serialize(r, current) for r in db.execute(service.TASK_QUERY + ' ORDER BY s.due_date,t.id',
+                 {'today': current.isoformat(), 'exclude_event': -1})]
         result = {'today': current.isoformat(), 'timezone': timezone, 'tasks': tasks,
                   'categories': [dict(r) for r in db.execute('SELECT * FROM categories ORDER BY name')],
                   'members': [dict(r) for r in db.execute('SELECT * FROM members ORDER BY id')],
@@ -229,6 +230,8 @@ def create_app(db_path=None, password=None, secure_cookie=None, origin=None):
             actual = data.date or app.state.today()
             if action in ('complete', 'skip') and actual > app.state.today():
                 raise HTTPException(422, 'Erledigungen dürfen nicht in der Zukunft liegen.')
+            if action == 'complete' and service.completed_on(db, task_id, actual):
+                raise HTTPException(409, 'Diese Aufgabe wurde an diesem Tag bereits erledigt.')
             if action == 'snooze' and (not data.date or data.date <= app.state.today()):
                 raise HTTPException(422, 'Zum Verschieben bitte ein zukünftiges Datum wählen.')
             service.validate_relations(db, None, data.member_id)
@@ -250,6 +253,9 @@ def create_app(db_path=None, password=None, secure_cookie=None, origin=None):
                 raise HTTPException(422, 'Dieser Eintrag hat kein korrigierbares Datum.')
             if data.date and previous['kind'] in ('complete', 'skip') and data.date > app.state.today():
                 raise HTTPException(422, 'Eine Erledigung darf nicht in der Zukunft liegen.')
+            if previous['kind'] == 'complete' and not data.undo and service.completed_on(
+                    db, task_id, data.date or date.fromisoformat(previous['payload']['date']), event_id):
+                raise HTTPException(409, 'Diese Aufgabe wurde an diesem Tag bereits erledigt.')
             payload = {'undo': data.undo}
             if 'date' in previous['payload']:
                 payload['date'] = (data.date.isoformat() if data.date else previous['payload']['date'])
@@ -266,7 +272,8 @@ def create_app(db_path=None, password=None, secure_cookie=None, origin=None):
         if start < app.state.today() - timedelta(days=1830) or end > app.state.today() + timedelta(days=1830):
             raise HTTPException(422, 'Die Vorschau ist auf fünf Jahre vor und nach heute begrenzt.')
         items = []
-        for row in db.execute(service.TASK_QUERY + ' WHERE s.paused=0 AND s.archived=0 AND s.due_date IS NOT NULL'):
+        for row in db.execute(service.TASK_QUERY + ' WHERE s.paused=0 AND s.archived=0 AND s.due_date IS NOT NULL',
+                              {'today': app.state.today().isoformat(), 'exclude_event': -1}):
             task = service.serialize(row, app.state.today())
             rule = Rule.model_validate(task['rule'])
             for due, projected in forecast(rule, date.fromisoformat(task['scheduled_date']), date.fromisoformat(task['due_date']), end, limit=4000, reference=app.state.today()):

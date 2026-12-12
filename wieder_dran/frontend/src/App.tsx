@@ -23,6 +23,7 @@ import Planning from "./Planning";
 import History from "./History";
 import Settings from "./Settings";
 import TasksView from "./TasksView";
+import { CompletionCelebration } from "./CompletionCelebration";
 import { useHousehold } from "./hooks/useHousehold";
 import { useTaskFilters } from "./hooks/useTaskFilters";
 
@@ -146,9 +147,13 @@ export default function App() {
     null,
   );
   const [settings, setSettings] = useState(false);
+  const [completing, setCompleting] = useState<Map<number, Task>>(new Map());
+  const [celebration, setCelebration] = useState(0);
   const [pending, setPending] = useState<Set<number>>(new Set());
 
   const resetDialogs = useCallback(() => {
+    setCompleting(new Map());
+    setCelebration(0);
     setSettings(false);
     setForm(null);
     setDetail(null);
@@ -212,7 +217,35 @@ export default function App() {
         `/tasks/${task.id}/actions`,
         { version: task.version, action: kind, date, member_id: person },
       );
-      await refresh();
+      const completingToday =
+        kind === "complete" && (!date || date === snapshot?.today);
+      const animate =
+        completingToday &&
+        !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      if (animate) setCompleting((prev) => new Map(prev).set(task.id, task));
+      // Preserve the old card while the confirmed completion animates, even if
+      // a background refresh arrives before this refresh finishes.
+      const [updated] = await Promise.all([
+        refresh(),
+        animate
+          ? new Promise<void>((resolve) => setTimeout(resolve, 600))
+          : Promise.resolve(),
+      ]);
+      if (
+        completingToday &&
+        task.days_until !== null &&
+        task.days_until <= 0 &&
+        updated &&
+        !updated.tasks.some(
+          (item) =>
+            !item.paused &&
+            !item.archived &&
+            item.days_until !== null &&
+            item.days_until <= 0,
+        ) &&
+        animate
+      )
+        setCelebration((value) => value + 1);
       const names: Record<TaskAction, string> = {
         complete: r.task.due_date
           ? `Erledigt! Wieder fällig am ${dateLabel(r.task.due_date, true)}.`
@@ -240,6 +273,11 @@ export default function App() {
       handleError(e);
       throw e;
     } finally {
+      setCompleting((prev) => {
+        const next = new Map(prev);
+        next.delete(task.id);
+        return next;
+      });
       setPending((prev) => {
         const next = new Set(prev);
         next.delete(task.id);
@@ -388,7 +426,17 @@ export default function App() {
           {(tab === "today" || tab === "tasks") && (
             <TasksView
               controls={taskFilters}
-              snapshot={snapshot}
+              snapshot={
+                completing.size
+                  ? {
+                      ...snapshot,
+                      tasks: snapshot.tasks.map(
+                        (task) => completing.get(task.id) ?? task,
+                      ),
+                    }
+                  : snapshot
+              }
+              completing={completing}
               tab={tab}
               connected={connected}
               pending={pending}
@@ -471,7 +519,9 @@ export default function App() {
             setDetail(null);
             setAction({ task: t, kind: a });
           }}
-          onChanged={refresh}
+          onChanged={async () => {
+            await refresh();
+          }}
           onError={handleError}
         />
       )}
@@ -488,10 +538,13 @@ export default function App() {
         <Settings
           snapshot={snapshot}
           onClose={() => setSettings(false)}
-          onChanged={refresh}
+          onChanged={async () => {
+            await refresh();
+          }}
           onLogout={logout}
         />
       )}
+      {celebration > 0 && <CompletionCelebration key={celebration} />}
       {toast && (
         <div className={`toast ${toast.undo ? "success" : ""}`} role="status">
           <span className="toast-icon">

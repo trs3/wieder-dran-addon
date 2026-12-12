@@ -158,7 +158,21 @@ def update_task(db, task_id, data):
     db.execute('UPDATE tasks SET contract_json=? WHERE id=?', (data.contract.model_dump_json() if data.contract else 'null', task_id))
 
 
-TASK_QUERY = '''SELECT t.*,s.rule_id,s.scheduled_date,s.due_date,s.last_completed,s.completion_count,s.paused,s.archived,
+COMPLETED_ON = '''EXISTS (SELECT 1 FROM events e LEFT JOIN event_revisions rev ON rev.id=(
+    SELECT MAX(id) FROM event_revisions WHERE event_id=e.id)
+    WHERE e.task_id=t.id AND e.kind='complete' AND e.id != :exclude_event
+    AND NOT COALESCE(json_extract(rev.payload,'$.undo'),0)
+    AND COALESCE(json_extract(rev.payload,'$.date'),json_extract(e.payload,'$.date'))=:today)'''
+
+
+def completed_on(db, task_id, day, exclude_event=-1):
+    return bool(db.execute('SELECT ' + COMPLETED_ON + ' FROM tasks t WHERE t.id=:task_id',
+                           {'task_id': task_id, 'today': day.isoformat(),
+                            'exclude_event': exclude_event}).fetchone()[0])
+
+
+TASK_QUERY = 'SELECT ' + COMPLETED_ON + ''' AS completed_today,
+     t.*,s.rule_id,s.scheduled_date,s.due_date,s.last_completed,s.completion_count,s.paused,s.archived,
      r.definition AS rule_json, c.name AS category_name,m.name AS member_name
      FROM tasks t JOIN task_states s ON s.task_id=t.id JOIN recurrence_rules r ON r.id=s.rule_id
      LEFT JOIN categories c ON c.id=t.category_id LEFT JOIN members m ON m.id=t.member_id'''
@@ -174,6 +188,7 @@ def serialize(row, today):
     task['rule'] = json.loads(task.pop('rule_json'))
     task['paused'] = bool(task['paused'])
     task['archived'] = bool(task['archived'])
+    task['completed_today'] = bool(task['completed_today'])
     due = date.fromisoformat(task['due_date']) if task['due_date'] else None
     delta = (due - today).days if due else None
     task['days_until'] = delta
@@ -184,7 +199,8 @@ def serialize(row, today):
 
 
 def task_detail(db, task_id, today):
-    row = db.execute(TASK_QUERY + ' WHERE t.id=?', (task_id,)).fetchone()
+    row = db.execute(TASK_QUERY + ' WHERE t.id=:task_id',
+                     {'task_id': task_id, 'today': today.isoformat(), 'exclude_event': -1}).fetchone()
     if not row:
         raise HTTPException(404, 'Aufgabe nicht gefunden.')
     task = serialize(row, today)

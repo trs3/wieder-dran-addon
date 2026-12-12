@@ -666,6 +666,31 @@ label select {
   letter-spacing: -1.5px;
   font-variant-numeric: tabular-nums;
 }
+.animated-count {
+  display: inline-flex;
+  overflow: hidden;
+  vertical-align: bottom;
+}
+.count-step {
+  display: inline-block;
+  animation: count-step-in 380ms ease-out;
+}
+.count-up {
+  --count-offset: 0.3em;
+}
+.count-down {
+  --count-offset: -0.3em;
+}
+@keyframes count-step-in {
+  from {
+    opacity: 0.4;
+    transform: translateY(var(--count-offset));
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
 .summary-card.overdue .summary-bottom strong {
   color: var(--red);
 }
@@ -2865,6 +2890,137 @@ label select {
   .modal-header,
   .modal-body {
     padding-inline: var(--dialog-padding);
+  }
+}
+
+/* Keep the confirmed card visible while its check is drawn, then close the gap. */
+.task-completion-shell {
+  display: grid;
+  grid-template-rows: 1fr;
+  min-width: 0;
+}
+.task-completion-content {
+  min-height: 0;
+}
+.task-completion-shell.is-completing {
+  pointer-events: none;
+  animation: completion-collapse 600ms ease-in-out forwards;
+}
+.is-completing .task-completion-content {
+  overflow: hidden;
+}
+.is-completing .task-card {
+  animation: completion-card 600ms ease forwards;
+}
+.complete-button.completion-success {
+  background: #23845b;
+  border-color: #23845b;
+  color: #fff;
+  opacity: 1;
+  animation: completion-pop 320ms ease-out;
+}
+.completion-success svg polyline,
+.completion-success svg path {
+  stroke-dasharray: 30;
+  stroke-dashoffset: 30;
+  animation: completion-check 240ms ease-out forwards;
+}
+.completion-celebration {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  pointer-events: none;
+  overflow: hidden;
+}
+.completion-celebration i {
+  position: absolute;
+  left: var(--x);
+  top: -24px;
+  width: var(--width);
+  height: var(--height);
+  opacity: 0;
+  animation: completion-confetti var(--duration) var(--delay) linear forwards;
+}
+.completion-celebration i::before {
+  content: "";
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: var(--radius);
+  background: var(--color);
+  animation: completion-tumble var(--duration) var(--delay) linear both;
+}
+@keyframes completion-check {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes completion-pop {
+  0% {
+    transform: scale(0.85);
+  }
+  60% {
+    transform: scale(1.12);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@keyframes completion-card {
+  0%,
+  45% {
+    background: color-mix(in srgb, var(--surface) 88%, #23845b);
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+@keyframes completion-collapse {
+  0%,
+  60% {
+    grid-template-rows: 1fr;
+    margin-bottom: 0;
+  }
+  100% {
+    grid-template-rows: 0fr;
+    margin-bottom: -8px;
+  }
+}
+@keyframes completion-confetti {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0);
+  }
+  8% {
+    opacity: 1;
+  }
+  45% {
+    transform: translate(var(--sway), 47.25vh);
+  }
+  75% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--drift), 105vh);
+  }
+}
+@keyframes completion-tumble {
+  0% {
+    transform: rotate(var(--start-turn)) scaleX(1);
+  }
+  50% {
+    transform: rotate(calc((var(--start-turn) + var(--turn)) / 2)) scaleX(0.55);
+  }
+  100% {
+    transform: rotate(var(--turn)) scaleX(1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .completion-celebration {
+    display: none;
   }
 }
 @media (prefers-reduced-motion: reduce) {
