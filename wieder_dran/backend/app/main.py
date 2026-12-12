@@ -73,7 +73,7 @@ def create_app(db_path=None, password=None, secure_cookie=None, origin=None):
             db.close()
         yield
 
-    app = FastAPI(title='Wieder dran!', version='1.1.0', lifespan=lifespan,
+    app = FastAPI(title='Wieder dran!', version='1.1.2', lifespan=lifespan,
                   docs_url=None, redoc_url=None, openapi_url=None)
     app.state.db_path = path
     app.state.origin = configured_origin

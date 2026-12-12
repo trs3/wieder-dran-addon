@@ -5,7 +5,7 @@ Die App läuft wie „Was essen wir?“ als eigener Dienst in Home Assistant OS,
 ## Lokale Installation vom Mac
 
 1. In einer bisherigen WiederDran-Installation unter **Verlauf → Einstellungen** eine JSON-Sicherung herunterladen.
-2. `wieder-dran-homeassistant-1.1.0.zip` entpacken. Der enthaltene Ordner `wieder_dran` enthält direkt `config.json`, `Dockerfile`, `run.py`, `backend/`, `frontend/` und `scripts/`.
+2. `wieder-dran-homeassistant-1.1.2.zip` entpacken. Der enthaltene Ordner `wieder_dran` enthält direkt `config.json`, `Dockerfile`, `run.py`, `backend/`, `frontend/` und `scripts/`.
 3. In Home Assistant die App **Samba share** installieren und konfigurieren. Im Mac-Finder mit `⌘K` zu `smb://homeassistant.local` oder zur IP der HA-VM verbinden.
 4. Den vollständigen Ordner `wieder_dran` in die Freigabe **local_apps** kopieren (bei älteren Versionen **addons**). Es muss direkt `local_apps/wieder_dran/config.json` entstehen, ohne zusätzliche Ordnerebene.
 5. In **Einstellungen → Apps → App installieren** (älter: **Add-ons → Add-on-Store**) im Menü **Nach Updates suchen** wählen und neu laden. Unter den lokalen Apps **Wieder dran! → Installieren** wählen.

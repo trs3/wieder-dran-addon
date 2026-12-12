@@ -1,5 +1,10 @@
 # Änderungen
 
+## 1.1.2
+
+- Versionsanzeige in den Einstellungen übernimmt automatisch die Version aus der Paketdatei.
+- Einsteiger-Anleitung für beide Apps neben Pi-hole auf dem Raspberry Pi.
+
 ## 1.1.1
 
 - Animierter grüner Haken und sanftes Ausblenden nach erfolgreicher Erledigung.

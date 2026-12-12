@@ -1,3 +1,4 @@
+import { version } from "../package.json";
 import { useState } from "react";
 import {
   Check,
@@ -389,7 +390,7 @@ export default function Settings({
         </button>
       </section>
       <div className="settings-footer">
-        Wieder dran! · Version 1.0.0
+        Wieder dran! · Version {version}
         <br />
         Auf eurem Server. Für euren Alltag.
       </div>

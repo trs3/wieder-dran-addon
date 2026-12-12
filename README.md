@@ -34,3 +34,7 @@ Die vollständige [Installations-, Update- und Sicherungsanleitung](wieder_dran/
 ## Version 1.1.0
 
 Enthält den neuen Planungs-Zeitstrahl, Vertragsverwaltung im Bereich „Finanzen und Verträge“, Wichtig-Markierungen, direkte Bearbeitung und überarbeitete Formulare/Details. Das App-Logo führt zur Heute-Ansicht. Vorhandene Daten werden beim Update migriert; vorab eine Sicherung erstellen und anschließend regulär aktualisieren. Details stehen im [Änderungsprotokoll](wieder_dran/CHANGELOG.md).
+
+## Raspberry Pi neben Pi-hole
+
+Die [Schritt-für-Schritt-Anleitung](RASPBERRY-PI-ANLEITUNG.md) beschreibt die Einrichtung von „Wieder dran!“ und „Was essen wir?“ auf einem Raspberry Pi mit bestehendem Pi-hole.
