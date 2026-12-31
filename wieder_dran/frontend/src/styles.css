@@ -1831,8 +1831,8 @@ label select {
 }
 .timeline-scroll {
   max-height: 70vh;
-  overflow: auto;
-  overscroll-behavior-x: contain;
+  overflow-y: auto;
+  overflow-x: hidden;
   border: 1px solid var(--line);
   border-radius: 20px;
   background: var(--surface);
@@ -1842,8 +1842,7 @@ label select {
   border-collapse: separate;
   border-spacing: 0;
   table-layout: fixed;
-  --timeline-day-width: calc((100cqw - var(--timeline-label-width) - 2px) / 14);
-  width: calc(var(--timeline-label-width) + 30 * var(--timeline-day-width));
+  width: 100%;
 }
 .plan-timeline th,
 .plan-timeline td {
@@ -1939,10 +1938,6 @@ label select {
 .plan-timeline .timeline-cell.near {
   background: var(--task-near-fill);
 }
-.plan-timeline .timeline-cell.distant {
-  background: var(--surface-soft);
-  color: var(--ink);
-}
 .plan-timeline .timeline-cell.projected {
   background-image: repeating-linear-gradient(
     135deg,
@@ -1972,6 +1967,17 @@ label select {
 }
 .timeline-bar:active {
   background: var(--card-press);
+}
+@container (max-width: 430px) {
+  .timeline-day time small {
+    display: none;
+  }
+  .timeline-day time strong {
+    font-size: clamp(10px, 3.2cqw, 13px);
+  }
+  .plan-timeline .timeline-task {
+    width: clamp(86px, 29cqw, 112px);
+  }
 }
 @media (max-width: 760px) {
   .timeline-section {

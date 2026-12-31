@@ -7,7 +7,7 @@ import {
 } from "lucide-react";
 import { api, dateLabel, errorMessage, localISO, plusDays } from "./api";
 import { EmptyState, ImportantMark } from "./UI";
-import PlanTimeline from "./PlanTimeline";
+import PlanTimeline, { TIMELINE_DAYS } from "./PlanTimeline";
 import type { PlanItem, Snapshot } from "./types";
 
 export default function Planning({
@@ -19,36 +19,44 @@ export default function Planning({
 }) {
   const [mode, setMode] = useState("timeline");
   const [month, setMonth] = useState(snapshot.today.slice(0, 7) + "-01");
-  const [items, setItems] = useState<PlanItem[]>([]);
-  const [error, setError] = useState("");
-  const [loading, setLoading] = useState(true);
+  const [plan, setPlan] = useState<{
+    range: string;
+    items: PlanItem[];
+    error?: string;
+  } | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const start = mode === "calendar" ? month : snapshot.today;
   const monthDate = new Date(month + "T12:00:00");
   const lastMonthDay = localISO(
     new Date(monthDate.getFullYear(), monthDate.getMonth() + 1, 0, 12),
   );
-  const end = mode === "calendar" ? lastMonthDay : plusDays(snapshot.today, 29);
+  const end =
+    mode === "calendar"
+      ? lastMonthDay
+      : plusDays(start, mode === "timeline" ? TIMELINE_DAYS - 1 : 29);
+  const range = `/plan?start=${start}&end=${end}`;
+  // Keep the scroll container mounted while refreshing the current range.
+  const current = plan?.range === range ? plan : null;
+  const items = current?.items ?? [];
+  const error = current?.error;
   useEffect(() => {
     let alive = true;
-    setLoading(true);
-    api<PlanItem[]>(`/plan?start=${start}&end=${end}`)
-      .then((r) => {
-        if (alive) {
-          setItems(r);
-          setError("");
-        }
+    api<PlanItem[]>(range)
+      .then((items) => {
+        if (alive) setPlan({ range, items });
       })
       .catch((e) => {
-        if (alive) setError(errorMessage(e));
-      })
-      .finally(() => {
-        if (alive) setLoading(false);
+        if (alive)
+          setPlan((previous) => ({
+            range,
+            items: previous?.range === range ? previous.items : [],
+            error: errorMessage(e),
+          }));
       });
     return () => {
       alive = false;
     };
-  }, [start, end, snapshot]);
+  }, [range, snapshot]);
   const groups = items
     .filter((i) => !selected || i.date === selected)
     .reduce<Record<string, PlanItem[]>>((a, i) => {
@@ -81,7 +89,7 @@ export default function Planning({
       </div>
       <div className="segmented planning-tabs">
         {[
-          ["timeline", "Zeitstrahl · 30 Tage"],
+          ["timeline", `Zeitstrahl · ${TIMELINE_DAYS} Tage`],
           ["30", "Liste"],
           ["calendar", "Kalender"],
         ].map(([value, label]) => (
@@ -174,11 +182,11 @@ export default function Planning({
           )}
         </section>
       )}
-      {loading ? (
+      {!current ? (
         <p className="loading" role="status">
           Planung wird geladen …
         </p>
-      ) : Object.keys(groups).length === 0 ? (
+      ) : error && !items.length ? null : Object.keys(groups).length === 0 ? (
         <EmptyState
           title="Hier ist noch Platz."
           text="In diesem Zeitraum stehen keine Aufgaben an."

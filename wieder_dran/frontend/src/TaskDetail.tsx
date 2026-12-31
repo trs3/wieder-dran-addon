@@ -1,3 +1,4 @@
+import DeleteTaskDialog from "./DeleteTaskDialog";
 import { useEffect, useId, useState } from "react";
 import {
   Archive,
@@ -6,6 +7,8 @@ import {
   ChevronRight,
   Copy,
   FastForward,
+  Ellipsis,
+  Trash2,
   Pause,
   Pencil,
   Play,
@@ -209,6 +212,7 @@ export function ActionDialog({
 export default function TaskDetail({
   id,
   snapshot,
+  onDelete,
   onClose,
   onEdit,
   onDuplicate,
@@ -218,6 +222,7 @@ export default function TaskDetail({
 }: {
   id: number;
   snapshot: Snapshot;
+  onDelete: (task: Task) => Promise<void>;
   onClose: () => void;
   onEdit: (t: Task) => void;
   onDuplicate: (t: Task) => void;
@@ -226,12 +231,13 @@ export default function TaskDetail({
   onError: (e: unknown) => void;
 }) {
   const [task, setTask] = useState<Task | null>(null);
-  const [editOpen, setEditOpen] = useState(false);
-  const editActionsId = useId();
+  const [actionsOpen, setActionsOpen] = useState(false);
+  const actionsId = useId();
   const [error, setError] = useState("");
   const [correcting, setCorrecting] = useState<JournalEvent | null>(null);
   const [correctDate, setCorrectDate] = useState("");
   const [reason, setReason] = useState("");
+  const [deleting, setDeleting] = useState<Task | null>(null);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     let alive = true;
@@ -267,6 +273,14 @@ export default function TaskDetail({
     }
   }
   const actionable = task && !task.archived && !task.paused && !!task.due_date;
+  if (deleting)
+    return (
+      <DeleteTaskDialog
+        task={deleting}
+        onCancel={() => setDeleting(null)}
+        onDelete={onDelete}
+      />
+    );
   return (
     <Modal
       bodyClassName="task-detail-body"
@@ -281,17 +295,28 @@ export default function TaskDetail({
       }
       subtitle={task?.category_name || undefined}
       headerActions={
-        <button
-          className="icon-button detail-edit-toggle"
-          aria-label="Bearbeiten"
-          title="Bearbeiten"
-          aria-expanded={editOpen}
-          aria-controls={editActionsId}
-          disabled={!task || busy}
-          onClick={() => setEditOpen((open) => !open)}
-        >
-          <Pencil size={20} />
-        </button>
+        <>
+          <button
+            className="icon-button"
+            disabled={!task || busy}
+            onClick={() => task && onEdit(task)}
+            aria-label="Bearbeiten"
+            title="Bearbeiten"
+          >
+            <Pencil size={20} />
+          </button>
+          <button
+            className="icon-button"
+            aria-label="Weitere Aktionen"
+            title="Weitere Aktionen"
+            aria-expanded={actionsOpen}
+            aria-controls={actionsId}
+            disabled={!task || busy}
+            onClick={() => setActionsOpen((open) => !open)}
+          >
+            <Ellipsis size={20} />
+          </button>
+        </>
       }
       onClose={onClose}
     >
@@ -311,10 +336,10 @@ export default function TaskDetail({
               An anderem Tag erledigt
             </button>
           )}
-          {editOpen && (
+          {actionsOpen && (
             <div
               className="detail-actions detail-edit-actions"
-              id={editActionsId}
+              id={actionsId}
               role="group"
               aria-label="Aufgabe verwalten"
             >
@@ -336,10 +361,6 @@ export default function TaskDetail({
                   </button>
                 </>
               )}
-              <button className="button subtle" onClick={() => onEdit(task)}>
-                <Pencil size={17} />
-                Aufgabe bearbeiten
-              </button>
               <button
                 className="button subtle"
                 onClick={() => onDuplicate(task)}
@@ -366,6 +387,14 @@ export default function TaskDetail({
               >
                 <Archive size={17} />
                 {task.archived ? "Aus Archiv holen" : "Archivieren"}
+              </button>
+              <button
+                type="button"
+                className="button danger"
+                disabled={busy}
+                onClick={() => setDeleting(task)}
+              >
+                <Trash2 size={17} /> Aufgabe löschen
               </button>
             </div>
           )}

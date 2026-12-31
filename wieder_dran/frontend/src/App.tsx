@@ -15,7 +15,7 @@ import {
   X,
   History as HistoryIcon,
 } from "lucide-react";
-import { ApiError, dateLabel, errorMessage, post, setCsrf } from "./api";
+import { api, ApiError, dateLabel, errorMessage, post, setCsrf } from "./api";
 import type { Task } from "./types";
 import TaskForm, { type Preset } from "./TaskForm";
 import TaskDetail, { ActionDialog, type TaskAction } from "./TaskDetail";
@@ -204,6 +204,20 @@ export default function App() {
     return () => media.removeEventListener("change", apply);
   }, [snapshot?.settings.theme]);
 
+  async function deleteTask(task: Task) {
+    try {
+      await api(`/tasks/${task.id}?version=${task.version}`, {
+        method: "DELETE",
+      });
+    } catch (error) {
+      handleError(error);
+      throw error;
+    }
+    setDetail(null);
+    setForm(null);
+    setToast({ message: "Aufgabe gelöscht." });
+    await refresh().catch(handleError);
+  }
   async function doAction(
     task: Task,
     kind: TaskAction,
@@ -478,6 +492,7 @@ export default function App() {
       </nav>
       {form && (
         <TaskForm
+          onDelete={deleteTask}
           key={
             form.task
               ? `edit-${form.task.id}`
@@ -504,6 +519,7 @@ export default function App() {
       )}
       {detail !== null && (
         <TaskDetail
+          onDelete={deleteTask}
           id={detail}
           snapshot={snapshot}
           onClose={() => setDetail(null)}

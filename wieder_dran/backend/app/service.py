@@ -110,8 +110,9 @@ def create_task(db, data: TaskInput, today: date):
     if data.category_id is None:
         suggestion = suggest_category(db, data.title)
         data = data.model_copy(update={'category_id': suggestion})
-    task_id = db.execute('''INSERT INTO tasks(title,notes,category_id,member_id,priority,lead_days,created_at)
-          VALUES (?,?,?,?,?,?,?)''', (data.title, data.notes, data.category_id, data.member_id,
+    task_id = db.execute('''INSERT INTO tasks(id,title,notes,category_id,member_id,priority,lead_days,created_at)
+          SELECT MAX(last_deleted, COALESCE((SELECT MAX(id) FROM tasks), 0)) + 1,
+                 ?,?,?,?,?,?,? FROM task_id_floor''', (data.title, data.notes, data.category_id, data.member_id,
                                     data.priority, data.lead_days, timestamp())).lastrowid
     db.execute('UPDATE tasks SET contract_json=? WHERE id=?', (data.contract.model_dump_json() if data.contract else 'null', task_id))
     rule_id = new_rule(db, task_id, data.rule)

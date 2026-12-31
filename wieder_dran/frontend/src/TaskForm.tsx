@@ -1,5 +1,6 @@
+import DeleteTaskDialog from "./DeleteTaskDialog";
 import { useEffect, useState, type FormEvent } from "react";
-import { CalendarDays, ChevronDown, Info, Plus } from "lucide-react";
+import { CalendarDays, ChevronDown, Info, Plus, Trash2 } from "lucide-react";
 import { api, dateLabel, errorMessage, plusDays, post } from "./api";
 import { FieldHelp, FormField, Modal } from "./UI";
 import type { Contract, Rule, Snapshot, Task } from "./types";
@@ -19,6 +20,7 @@ export default function TaskForm({
   task,
   duplicate,
   preset,
+  onDelete,
   onClose,
   onSaved,
 }: {
@@ -26,6 +28,7 @@ export default function TaskForm({
   task?: Task;
   duplicate?: Task;
   preset?: Preset;
+  onDelete: (task: Task) => Promise<void>;
   onClose: () => void;
   onSaved: () => Promise<void>;
 }) {
@@ -78,6 +81,7 @@ export default function TaskForm({
   const [previewError, setPreviewError] = useState("");
   const [advanced, setAdvanced] = useState(false);
   const [error, setError] = useState("");
+  const [deleting, setDeleting] = useState<Task | null>(null);
   const [busy, setBusy] = useState(false);
   function changeRule(change: Partial<Rule>) {
     setRule((r) => ({ ...r, ...change }));
@@ -196,6 +200,14 @@ export default function TaskForm({
     "Freitag",
     "Samstag",
   ];
+  if (deleting)
+    return (
+      <DeleteTaskDialog
+        task={deleting}
+        onCancel={() => setDeleting(null)}
+        onDelete={onDelete}
+      />
+    );
   return (
     <Modal
       title={
@@ -713,6 +725,16 @@ export default function TaskForm({
                   ? "Kopie anlegen"
                   : "Aufgabe hinzufügen"}
           </button>
+          {task && (
+            <button
+              type="button"
+              className="button danger"
+              disabled={busy}
+              onClick={() => setDeleting(task)}
+            >
+              <Trash2 size={17} /> Aufgabe löschen
+            </button>
+          )}
         </fieldset>
       </form>
     </Modal>

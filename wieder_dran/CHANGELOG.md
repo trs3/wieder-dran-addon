@@ -1,5 +1,11 @@
 # Änderungen
 
+## 1.1.3
+
+- Der Stift öffnet auf Aufgabenkarten und in den Details dasselbe Bearbeitungsformular. Weitere Aktionen findest du im Drei-Punkte-Menü.
+- Über „Aufgabe löschen“ im Formular oder im Menü kannst du eine Aufgabe nach Bestätigung samt Verlauf endgültig löschen. Beim Archivieren bleibt der Verlauf erhalten.
+- Der Zeitstrahl zeigt zwölf Tage ohne horizontales Scrollen. Beim Aktualisieren bleibt die vertikale Scrollposition erhalten.
+
 ## 1.1.2
 
 - Versionsanzeige in den Einstellungen übernimmt automatisch die Version aus der Paketdatei.

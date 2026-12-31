@@ -2,6 +2,8 @@ import { dateLabel, plusDays } from "./api";
 import type { PlanItem } from "./types";
 import { ImportantMark } from "./UI";
 
+export const TIMELINE_DAYS = 12;
+
 export default function PlanTimeline({
   today,
   items,
@@ -11,7 +13,9 @@ export default function PlanTimeline({
   items: PlanItem[];
   onOpen: (id: number) => void;
 }) {
-  const days = Array.from({ length: 30 }, (_, index) => plusDays(today, index));
+  const days = Array.from({ length: TIMELINE_DAYS }, (_, index) =>
+    plusDays(today, index),
+  );
   const rows = new Map<
     number,
     { task: PlanItem; dates: Map<string, PlanItem[]> }
@@ -28,23 +32,28 @@ export default function PlanTimeline({
   }
   const weekday = new Intl.DateTimeFormat("de-DE", { weekday: "short" });
   return (
-    <section className="timeline-section" aria-label="30-Tage-Planung">
+    <section
+      className="timeline-section"
+      aria-label={`${TIMELINE_DAYS}-Tage-Planung`}
+    >
       <div className="timeline-heading">
         <h2>
-          {dateLabel(today)} – {dateLabel(days[29], true)}
+          {dateLabel(today)} – {dateLabel(days[TIMELINE_DAYS - 1], true)}
         </h2>
-        <span>{rows.size} Aufgaben · 30 Tage</span>
+        <span>
+          {rows.size} Aufgaben · {TIMELINE_DAYS} Tage
+        </span>
       </div>
       <div
         className="timeline-scroll"
         tabIndex={0}
         role="region"
-        aria-label="Zeitstrahl, horizontal und vertikal scrollbar"
+        aria-label="Zeitstrahl, vertikal scrollbar"
       >
         <table className="plan-timeline">
           <caption className="sr-only">
-            Fälligkeiten und Prognosen für die nächsten 30 Tage. Jede Zeile
-            zeigt eine Aufgabe.
+            Fälligkeiten und Prognosen für die nächsten {TIMELINE_DAYS} Tage.
+            Jede Zeile zeigt eine Aufgabe.
           </caption>
           <thead>
             <tr>
@@ -90,7 +99,7 @@ export default function PlanTimeline({
                 {days.map((day, index) => (
                   <td
                     key={day}
-                    className={`timeline-cell ${index === 0 ? "is-today" : ""} ${[0, 6].includes(new Date(day + "T12:00:00").getDay()) ? "weekend" : ""} ${dates.has(day) ? `occupied ${index <= 1 ? "near" : index <= 14 ? "soon" : "distant"}` : ""} ${dates.get(day)?.some((item) => item.projected) ? "projected" : ""}`}
+                    className={`timeline-cell ${index === 0 ? "is-today" : ""} ${[0, 6].includes(new Date(day + "T12:00:00").getDay()) ? "weekend" : ""} ${dates.has(day) ? `occupied ${index <= 1 ? "near" : "soon"}` : ""} ${dates.get(day)?.some((item) => item.projected) ? "projected" : ""}`}
                   >
                     <div className="timeline-stack">
                       {dates.get(day)?.map((item, occurrence) => (

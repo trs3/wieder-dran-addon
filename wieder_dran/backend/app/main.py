@@ -73,7 +73,7 @@ def create_app(db_path=None, password=None, secure_cookie=None, origin=None):
             db.close()
         yield
 
-    app = FastAPI(title='Wieder dran!', version='1.1.2', lifespan=lifespan,
+    app = FastAPI(title='Wieder dran!', version='1.1.3', lifespan=lifespan,
                   docs_url=None, redoc_url=None, openapi_url=None)
     app.state.db_path = path
     app.state.origin = configured_origin
@@ -214,6 +214,18 @@ def create_app(db_path=None, password=None, secure_cookie=None, origin=None):
         with transaction(db):
             service.update_task(db, task_id, data)
             return service.task_detail(db, task_id, app.state.today())
+
+    @app.delete('/api/tasks/{task_id}')
+    def delete_task(task_id: int, version: int, session: Session, db: DB):
+        with transaction(db):
+            service.check_version(db, task_id, version)
+            db.execute('DELETE FROM event_revisions WHERE event_id IN (SELECT id FROM events WHERE task_id=?)',
+                       (task_id,))
+            db.execute('DELETE FROM events WHERE task_id=?', (task_id,))
+            db.execute('DELETE FROM task_states WHERE task_id=?', (task_id,))
+            db.execute('DELETE FROM recurrence_rules WHERE task_id=?', (task_id,))
+            db.execute('DELETE FROM tasks WHERE id=?', (task_id,))
+        return {'deleted': task_id}
 
     @app.post('/api/tasks/{task_id}/actions')
     def act(task_id: int, data: Action, session: Session, db: DB):

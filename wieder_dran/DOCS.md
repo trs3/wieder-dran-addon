@@ -5,7 +5,7 @@ Die App läuft wie „Was essen wir?“ als eigener Dienst in Home Assistant OS,
 ## Lokale Installation vom Mac
 
 1. In einer bisherigen WiederDran-Installation unter **Verlauf → Einstellungen** eine JSON-Sicherung herunterladen.
-2. `wieder-dran-homeassistant-1.1.2.zip` entpacken. Der enthaltene Ordner `wieder_dran` enthält direkt `config.json`, `Dockerfile`, `run.py`, `backend/`, `frontend/` und `scripts/`.
+2. `wieder-dran-homeassistant-1.1.3.zip` entpacken. Der enthaltene Ordner `wieder_dran` enthält direkt `config.json`, `Dockerfile`, `run.py`, `backend/`, `frontend/` und `scripts/`.
 3. In Home Assistant die App **Samba share** installieren und konfigurieren. Im Mac-Finder mit `⌘K` zu `smb://homeassistant.local` oder zur IP der HA-VM verbinden.
 4. Den vollständigen Ordner `wieder_dran` in die Freigabe **local_apps** kopieren (bei älteren Versionen **addons**). Es muss direkt `local_apps/wieder_dran/config.json` entstehen, ohne zusätzliche Ordnerebene.
 5. In **Einstellungen → Apps → App installieren** (älter: **Add-ons → Add-on-Store**) im Menü **Nach Updates suchen** wählen und neu laden. Unter den lokalen Apps **Wieder dran! → Installieren** wählen.
@@ -76,6 +76,12 @@ Das zusätzliche Repository-ZIP enthält Metadaten und README. Die Beispieladres
 
 Ein isolierter Container-Test ist mit `./scripts/check-docker.sh --homeassistant` möglich. Er baut aus dem erzeugten ZIP und prüft Weboberfläche, Anmeldung, Aufgabe, Erledigung, Sicherung und Datenerhalt nach Neustart in einem eigenen Testvolume. Dies ersetzt keine Installation im echten HA-Supervisor. Tatsächlich ausgeführte Prüfungen sind im Projekt unter `docs/TESTS.md` dokumentiert.
 
+
+## Neu in 1.1.3
+
+- Der Stift öffnet auf Aufgabenkarten und in den Details dasselbe Bearbeitungsformular. Weitere Aktionen findest du im Drei-Punkte-Menü.
+- Über „Aufgabe löschen“ im Formular oder im Menü kannst du eine Aufgabe nach Bestätigung samt Verlauf endgültig löschen. Beim Archivieren bleibt der Verlauf erhalten.
+- Der Zeitstrahl zeigt zwölf Tage ohne horizontales Scrollen. Beim Aktualisieren bleibt die vertikale Scrollposition erhalten.
 
 ## Neu in 1.1.0
 
